@@ -95,7 +95,7 @@ export function Today() {
           {conflicts.map((c) => (
             <Link key={c.rule.med_a + c.rule.med_b} to={`/meds/${c.rule.med_a}`} className="notice warn mt" style={{ textDecoration: 'none' }}>
               <TriangleAlert aria-hidden />
-              <p><b>{nameOf(c.rule.med_a)}</b> و<b>{nameOf(c.rule.med_b)}</b> يحتاجان {gapLabel(c.rule.min_minutes)} بينهما، وموعداهما الآن متقاربان ({formatTime(c.timeA)} و{formatTime(c.timeB)}). اضغط لتعديل الموعد.</p>
+              <p><b>{nameOf(c.rule.med_a)}</b> و<b>{nameOf(c.rule.med_b)}</b> يحتاجان {gapLabel(c.rule.min_minutes)} بينهما، {c.gap === 0 ? `وموعداهما الآن في نفس الوقت (${formatTime(c.timeA)})` : `وموعداهما الآن متقاربان (${formatTime(c.timeA)} و${formatTime(c.timeB)})`}. اضغط لتعديل الموعد.</p>
             </Link>
           ))}
           <div className="chips mt" role="group" aria-label="اختيار اليوم">

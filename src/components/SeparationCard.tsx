@@ -47,7 +47,7 @@ export function SeparationCard({ med }: { med: Medication }) {
         return (
           <div key={i} className="notice warn" style={{ flexDirection: 'column', gap: 8 }}>
             <div className="row"><TriangleAlert aria-hidden /><b>موعد متقارب</b></div>
-            <p>{med.name} ({formatTime(myTime)}) و{nameOf(otherId)} ({formatTime(otherTime)}) بينهما {c.gap} دقيقة فقط، والمطلوب {gapLabel(c.rule.min_minutes)}.</p>
+            <p>{med.name} ({formatTime(myTime)}) و{nameOf(otherId)} ({formatTime(otherTime)}) {c.gap === 0 ? 'في نفس الوقت' : `بينهما ${c.gap} دقيقة فقط`}، والمطلوب {gapLabel(c.rule.min_minutes)} على الأقل.</p>
             <button className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => fix(myTime, otherTime, c.rule.min_minutes)}>
               <Wand2 />انقل {med.name} إلى {formatTime(suggestSeparatedTime(myTime, otherTime, c.rule.min_minutes))}
             </button>
