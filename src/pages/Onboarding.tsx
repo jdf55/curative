@@ -4,6 +4,7 @@ import { ArrowLeft, Bot, Camera, ShieldCheck, Type } from 'lucide-react';
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { NotifySetup } from '../components/NotifySetup';
+import { TelegramLink } from '../components/TelegramLink';
 import { Spinner, useToast } from '../components/ui';
 import { clearLegacy, readLegacy } from '../lib/legacy';
 
@@ -89,6 +90,7 @@ export function Onboarding() {
           <h1>التذكيرات</h1>
           <p className="muted">أهم ميزة في دوائي: تنبيه في وقت كل جرعة حتى لو كان التطبيق مقفلًا.</p>
           <NotifySetup />
+          <div className="card flat"><TelegramLink /></div>
           <button className="btn btn-secondary btn-block" onClick={() => setStep(3)}>التالي، وتقدر تفعّلها لاحقًا <ArrowLeft /></button>
         </div>
       )}

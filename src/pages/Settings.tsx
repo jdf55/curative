@@ -4,6 +4,7 @@ import { Bell, Download, FileText, LogOut, Moon, ShieldCheck, Sparkles, Trash2, 
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { NotifySetup } from '../components/NotifySetup';
+import { TelegramLink } from '../components/TelegramLink';
 import { ConfirmSheet, Sheet, Switch, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -91,6 +92,8 @@ export function Settings() {
         <h2 className="section-title"><Bell size={18} style={{ verticalAlign: '-3px' }} /> التذكيرات</h2>
         <section className="card stack">
           <NotifySetup compact />
+          <hr className="sep" />
+          <TelegramLink />
           <hr className="sep" />
           <span className="row" style={{ fontWeight: 600 }}><Clock size={22} />تذكير ثانٍ إذا لم أسجل الجرعة بعد</span>
           <div className="chips">
