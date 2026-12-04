@@ -70,7 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
-      if (event === 'SIGNED_IN' && s) loadProfile(s.user.id);
+      // never call Supabase synchronously inside this callback (it runs under the auth lock)
+      if (event === 'SIGNED_IN' && s) setTimeout(() => loadProfile(s.user.id), 0);
       if (event === 'SIGNED_OUT') {
         setProfile(null);
         disablePush().catch(() => {});

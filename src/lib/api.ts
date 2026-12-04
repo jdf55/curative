@@ -10,14 +10,19 @@ export async function api<T>(path: string, payload: unknown = {}): Promise<T> {
   const token = data.session?.access_token;
   if (!token) throw new ApiError('unauthorized', 401);
   let r: Response;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 75_000);
   try {
     r = await fetch(`/api/${path}`, {
       method: 'POST',
+      signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
     });
-  } catch {
-    throw new ApiError('network');
+  } catch (e) {
+    throw new ApiError((e as Error).name === 'AbortError' ? 'ai_timeout' : 'network');
+  } finally {
+    clearTimeout(timer);
   }
   const json = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError((json as { error?: string }).error || 'server_error', r.status);

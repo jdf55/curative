@@ -143,23 +143,36 @@ export function MedEdit() {
     }
     setBusy(true);
     try {
-      const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : undefined;
-      const med = await saveMed(toInput(f, path), existing?.id);
-      if (path && existing?.photo_path) await supabase.storage.from(PHOTO_BUCKET).remove([existing.photo_path]);
+      // save the medicine first; the photo follows in the background so a slow upload never blocks saving
+      const med = await saveMed(toInput(f, undefined), existing?.id);
       toast(existing ? 'حفظنا التعديلات ✓' : `أضفنا ${med.name} ✓`);
       nav(existing ? `/meds/${med.id}` : '/today', { replace: true });
+      if (photo && keepPhoto) attachPhoto(photo.blob, [med.id], existing?.photo_path || null);
     } catch {
-      toast('تعذر الحفظ. تأكد من الاتصال وحاول مرة أخرى.');
+      toast('تعذّر الحفظ. تأكد من اتصال الإنترنت ثم اضغط «حفظ» مرة أخرى.');
       setBusy(false);
     }
+  };
+
+  const attachPhoto = (blob: Blob, medIds: string[], oldPath: string | null) => {
+    (async () => {
+      try {
+        const path = await uploadPhoto(blob);
+        for (const mid of medIds) await saveMed({ photo_path: path }, mid);
+        if (oldPath) await supabase.storage.from(PHOTO_BUCKET).remove([oldPath]);
+      } catch {
+        toast('حفظنا الدواء، لكن تعذّر رفع الصورة بسبب الاتصال. تقدر تضيفها لاحقًا من «تعديل».');
+      }
+    })();
   };
 
   const saveMany = async () => {
     if (!scan) return;
     setBusy(true);
     try {
-      const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : null;
-      for (const i of picked) await saveMed(toInput(fromDraft(scan.meds[i]), path));
+      const ids: string[] = [];
+      for (const i of picked) ids.push((await saveMed(toInput(fromDraft(scan.meds[i]), undefined))).id);
+      if (photo && keepPhoto) attachPhoto(photo.blob, ids, null);
       toast(`أضفنا ${countAr(picked.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} ✓. راجع أوقاتها في «أدويتي»`);
       nav('/meds', { replace: true });
     } catch {

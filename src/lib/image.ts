@@ -2,7 +2,7 @@
  * Resize and re-encode a photo in the browser. Re-encoding through a canvas strips EXIF data
  * (GPS location, device) before anything leaves the phone.
  */
-export async function compressImage(file: File, maxSide = 1400, quality = 0.82): Promise<Blob> {
+export async function compressImage(file: File, maxSide = 1280, quality = 0.78): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('not_image');
   const bitmap = await loadBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
