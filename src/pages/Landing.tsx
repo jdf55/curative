@@ -62,7 +62,7 @@ export function Landing() {
         </div>
       </main>
       <footer className="footer">
-        <Link to="/privacy">سياسة الخصوصية</Link>·<Link to="/terms">شروط الاستخدام</Link>
+        <Link to="/privacy">سياسة الخصوصية</Link>·<Link to="/terms">شروط الاستخدام</Link>·<a href="https://github.com/jdf55/dawai" target="_blank" rel="noopener noreferrer">الكود مفتوح المصدر</a>
         <p className="mt">دوائي © {new Date().getFullYear()}</p>
       </footer>
     </div>

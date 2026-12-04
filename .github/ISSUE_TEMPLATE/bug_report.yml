@@ -1,0 +1,20 @@
+name: 🐞 بلاغ عن مشكلة / Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ لا تكتب بيانات صحية حقيقية أو معلومات شخصية. Do not include real health data or personal info. Security issues → SECURITY.md"
+  - type: textarea
+    id: what
+    attributes: { label: ماذا حدث؟ / What happened?, description: Steps to reproduce }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: ماذا توقعت؟ / Expected }
+  - type: input
+    id: device
+    attributes: { label: الجهاز والمتصفح / Device & browser, placeholder: "iPhone 14, Safari, installed to home screen" }
+  - type: textarea
+    id: screens
+    attributes: { label: صور / Screenshots }

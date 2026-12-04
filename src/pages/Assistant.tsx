@@ -182,7 +182,7 @@ export function Assistant() {
           a.with_food && a.with_food !== 'any' ? FOOD_LABEL[a.with_food] : '',
           a.generic_name ? `المادة الفعالة: ${a.generic_name}` : '',
           a.notes ? `ملاحظة: ${a.notes}` : '',
-          a.duration_days ? `عدد الأيام: ${a.duration_days} (حتى${formatDateShort(addDays(now.date, a.duration_days - 1))})` : 'المدة: مستمر',
+          a.duration_days ? `عدد الأيام: ${a.duration_days} (حتى ${formatDateShort(addDays(now.date, a.duration_days - 1))})` : 'المدة: مستمر',
         ].filter(Boolean) };
       }
       case 'update_medication': {

@@ -37,5 +37,15 @@
     "workbox-core": "^7.3.0",
     "workbox-precaching": "^7.3.0",
     "workbox-routing": "^7.3.0"
+  },
+  "description": "دوائي — Arabic-first medication reminder PWA with an AI assistant, designed for older adults.",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://mydawai.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jdf55/dawai.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jdf55/dawai/issues"
   }
 }

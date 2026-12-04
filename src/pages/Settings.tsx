@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sun, Bell, Download, FileText, LogOut, Moon, ShieldCheck, Sparkles, Trash2, Type, User, Clock, Upload, Contrast } from 'lucide-react';
+import { Code2, Sun, Bell, Download, FileText, LogOut, Moon, ShieldCheck, Sparkles, Trash2, Type, User, Clock, Upload, Contrast } from 'lucide-react';
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { NotifySetup } from '../components/NotifySetup';
@@ -129,6 +129,7 @@ export function Settings() {
           {legacy.length > 0 && <button className="list-item" onClick={importLegacy} disabled={busy}><Upload />نقل أدوية النسخة القديمة (عددها {legacy.length})</button>}
           <Link className="list-item" to="/privacy"><ShieldCheck />سياسة الخصوصية</Link>
           <Link className="list-item" to="/terms"><FileText />شروط الاستخدام</Link>
+          <a className="list-item" href="https://github.com/jdf55/dawai" target="_blank" rel="noopener noreferrer"><Code2 />الكود مفتوح المصدر (AGPL-3.0)</a>
         </div>
 
         <div className="stack">

@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 const UPDATED = '4 ديسمبر 2026';
-const CONTACT = 'yousefabdulaal2@gmail.com';
+const CONTACT = 'admin@huloolfuture.sa';
 
 function Privacy() {
   return (
@@ -96,6 +96,9 @@ function Terms() {
 
       <h2>النظام الحاكم</h2>
       <p>تخضع هذه الشروط لأنظمة المملكة العربية السعودية.</p>
+
+      <h2>الترخيص والكود المصدري</h2>
+      <p>كود دوائي مفتوح المصدر بترخيص GNU AGPL-3.0، ومتاح على <a href="https://github.com/jdf55/dawai" target="_blank" rel="noopener noreferrer" dir="ltr">github.com/jdf55/dawai</a>. يُقدَّم الكود «كما هو» دون أي ضمان.</p>
 
       <h2>التواصل</h2>
       <p><a href={`mailto:${CONTACT}`} dir="ltr">{CONTACT}</a></p>
