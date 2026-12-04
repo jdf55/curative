@@ -150,21 +150,23 @@ export function Assistant() {
           `التذكير: ${times(t)}`,
           a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',
           a.with_food && a.with_food !== 'any' ? FOOD_LABEL[a.with_food] : '',
-          a.duration_days ? `المدة: ${a.duration_days} أيام (حتى ${formatDateShort(addDays(now.date, a.duration_days - 1))})` : 'المدة: مستمر',
+          a.generic_name ? `المادة الفعالة: ${a.generic_name}` : '',
+          a.notes ? `ملاحظة: ${a.notes}` : '',
+          a.duration_days ? `عدد الأيام: ${a.duration_days} (حتى${formatDateShort(addDays(now.date, a.duration_days - 1))})` : 'المدة: مستمر',
         ].filter(Boolean) };
       }
       case 'update_medication': {
         const lines: string[] = [];
         if (a.times?.length) lines.push(`الأوقات: ${times(med?.times)} ← ${times(a.times)}`);
         if (a.dose_amount) lines.push(`الجرعة: ${med?.dose_amount || '—'} ← ${a.dose_amount}`);
-        if (a.strength) lines.push(`القوة: ${med?.strength || '—'} ← ${a.strength}`);
-        if (a.with_food) lines.push(`مع الأكل: ${med ? FOOD_LABEL[med.with_food] : '—'} ← ${FOOD_LABEL[a.with_food]}`);
+        if (a.strength) lines.push(`التركيز:${med?.strength || '—'} ← ${a.strength}`);
+        if (a.with_food) lines.push(`الأكل:${med ? FOOD_LABEL[med.with_food] : '—'} ← ${FOOD_LABEL[a.with_food]}`);
         if (a.name) lines.push(`الاسم: ${med?.name} ← ${a.name}`);
         if (a.duration_days) lines.push(`ينتهي التذكير في ${formatDateShort(addDays(now.date, a.duration_days - 1))}`);
         if (a.notes) lines.push(`ملاحظة: ${a.notes}`);
         return { title: `تعديل ${med?.name || 'الدواء'}`, lines: lines.length ? lines : ['لا يوجد تغيير واضح'] };
       }
-      case 'pause_medication': return { title: `إيقاف تذكير ${med?.name || ''} مؤقتًا`, lines: ['تقدر ترجعه في أي وقت من صفحة الدواء'] };
+      case 'pause_medication': return { title: `إيقاف تذكير ${med?.name || ''} مؤقتًا`, lines: ['تقدر تستأنفه في أي وقت من صفحة الدواء'] };
       case 'log_dose': return { title: `تسجيل جرعة ${med?.name || ''}`, lines: [`موعد ${a.time ? formatTime(a.time) : ''} ${a.date && a.date !== now.date ? `بتاريخ ${formatDateShort(a.date)}` : 'اليوم'}`, a.status === 'skipped' ? 'الحالة: تخطيتها' : 'الحالة: أخذتها'] };
       case 'check_interactions': return { title: 'فحص التداخل بين أدويتك', lines: [] };
       case 'analyze_adherence': return { title: 'تحليل التزامك بالأدوية', lines: [] };
@@ -186,7 +188,7 @@ export function Assistant() {
           <div className="stack-lg">
             <div className="bubble bot">
               أهلًا{profile.display_name ? ` ${profile.display_name.split(' ')[0]}` : ''} 👋 أنا مساعدك في دوائي.
-              {'\n'}أقدر أضيف أدويتك وأضبط مواعيدها، أسجل جرعاتك، أقرأ صورة العلبة، وأشرح لك التزامك. وش تحتاج؟
+              {'\n'}أقدر أضيف أدويتك وأضبط مواعيدها، وأسجّل جرعاتك، وأقرأ صورة العلبة، وأشرح لك التزامك. وش تحتاج؟
             </div>
             <div className="chips">
               {STARTERS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
@@ -231,7 +233,7 @@ export function Assistant() {
         <div ref={endRef} />
       </div>
 
-      <p className="tiny muted center mt-lg">المساعد لا يغني عن الطبيب أو الصيدلي. للطوارئ اتصل 997.</p>
+      <p className="tiny muted center mt-lg">المساعد لا يُغني عن استشارة الطبيب أو الصيدلي. في الطوارئ اتصل بالإسعاف على 997.</p>
 
       <div className="composer">
         <form className="composer-inner" onSubmit={(e) => { e.preventDefault(); send(); }}>

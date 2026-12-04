@@ -16,12 +16,12 @@ export function GoogleG() {
 }
 
 const FEATURES = [
-  { icon: BellRing, title: 'تذكير في الوقت حتى والتطبيق مقفل', text: 'تنبيه على جوالك في موعد كل جرعة، وتذكير ثانٍ إذا نسيت. وتقدر تسجل "أخذته" من الإشعار مباشرة.' },
-  { icon: Camera, title: 'صوّر العلبة أو الوصفة', text: 'التطبيق يقرأ اسم الدواء والجرعة وعدد المرات من الصورة، وأنت تراجع وتأكد.' },
-  { icon: Bot, title: 'مساعد ذكي يفهمك', text: 'اكتب أو تكلم: "بديت بنادول مرتين باليوم لمدة 5 أيام" ويجهّز لك الجدول كاملًا.' },
+  { icon: BellRing, title: 'تذكير في الموعد حتى لو كان التطبيق مقفلًا', text: 'تنبيه على جوالك في موعد كل جرعة، وتذكير ثانٍ إذا نسيت. وعلى أندرويد تقدر تسجّل «أخذته» من الإشعار مباشرة.' },
+  { icon: Camera, title: 'صوّر العلبة أو الوصفة', text: 'التطبيق يقرأ اسم الدواء والجرعة وعدد المرات من الصورة، وأنت تراجع وتؤكد.' },
+  { icon: Bot, title: 'مساعد ذكي يفهمك', text: 'اكتب أو تكلّم: «بديت بنادول مرتين باليوم لمدة 5 أيام»، ويجهّز لك الجدول كاملًا.' },
   { icon: TriangleAlert, title: 'تنبيه لتداخل الأدوية', text: 'يفحص أدويتك مع بعض بالاعتماد على نشرات الأدوية الرسمية، وينبهك لما يستحق سؤال الصيدلي.' },
   { icon: HeartHandshake, title: 'مصمم لكبار السن', text: 'خط كبير قابل للتكبير، أزرار واضحة، وقراءة الردود بصوت مسموع.' },
-  { icon: ShieldCheck, title: 'بياناتك لك وحدك', text: 'حسابك محمي، وصورك مخزنة بشكل خاص لا يراها غيرك، وتقدر تحذف كل شيء بضغطة.' },
+  { icon: ShieldCheck, title: 'بياناتك لك وحدك', text: 'حسابك محمي، وصورك محفوظة في مساحة خاصة لا يراها غيرك، وتقدر تحذف كل شيء متى شئت.' },
 ];
 
 export function Landing() {
@@ -41,7 +41,7 @@ export function Landing() {
             الدخول بحساب Google
           </button>
           <p className="tiny center" style={{ marginTop: 12, opacity: .85 }}>
-            <Lock size={14} style={{ verticalAlign: '-2px' }} /> بالدخول أنت توافق على <Link className="tap" to="/terms" style={{ color: '#fff' }}>الشروط</Link> و<Link className="tap" to="/privacy" style={{ color: '#fff' }}>سياسة الخصوصية</Link>
+            <Lock size={14} style={{ verticalAlign: '-2px' }} /> بتسجيل الدخول توافق على<Link className="tap" to="/terms" style={{ color: '#fff' }}>الشروط</Link> و<Link className="tap" to="/privacy" style={{ color: '#fff' }}>سياسة الخصوصية</Link>
           </p>
         </div>
       </header>
@@ -56,7 +56,7 @@ export function Landing() {
           ))}
           <div className="notice warn">
             <TriangleAlert aria-hidden />
-            <p>دوائي أداة تنظيم وتذكير، ولا يغني عن استشارة الطبيب أو الصيدلي. في حالة الطوارئ اتصل بـ 997.</p>
+            <p>دوائي أداة للتنظيم والتذكير، ولا يُغني عن استشارة الطبيب أو الصيدلي. في الحالات الطارئة اتصل بالإسعاف على 997.</p>
           </div>
           <button className="btn btn-primary btn-block" onClick={go} disabled={busy}>ابدأ الآن مجانًا</button>
         </div>

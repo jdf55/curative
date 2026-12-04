@@ -32,7 +32,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
 
       <div className="field-row">
         <div className="field">
-          <label htmlFor="strength">قوة الدواء (مثل 500 ملغ)</label>
+          <label htmlFor="strength">التركيز (مثل 500 ملغ)</label>
           <input id="strength" className="input" value={f.strength} onChange={(e) => set({ strength: e.target.value })} maxLength={40} placeholder="500 ملغ" />
         </div>
         <div className="field">
@@ -67,7 +67,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
               {f.times.length > 1 && <button type="button" className="remove" onClick={() => set({ times: f.times.filter((_, j) => j !== i) })} aria-label={`حذف الوقت ${i + 1}`}><X /></button>}
             </div>
           ))}
-          {f.times.length < 8 && <button type="button" className="btn btn-secondary" onClick={() => set({ times: [...f.times, '12:00'] })}><Plus />وقت</button>}
+          {f.times.length < 8 && <button type="button" className="btn btn-secondary" onClick={() => set({ times: [...f.times, '12:00'] })}><Plus />أضف وقتًا</button>}
         </div>
         {errors.times && <span className="error-text">{errors.times}</span>}
       </div>
@@ -110,7 +110,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
       </div>
 
       <div className="field">
-        <span className="label">مع الأكل؟</span>
+        <span className="label">قبل الأكل أو بعده؟</span>
         <div className="chips">
           {(Object.keys(FOOD_LABEL) as WithFood[]).map((k) => (
             <button type="button" key={k} className="chip" aria-pressed={f.with_food === k} onClick={() => set({ with_food: k })}>{FOOD_LABEL[k]}</button>
@@ -119,7 +119,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
       </div>
 
       <div className="field">
-        <span className="label">لون مميز (يساعدك تفرق بين الأدوية)</span>
+        <span className="label">لون مميز (يساعدك على التفريق بين الأدوية)</span>
         <div className="chips">
           {COLORS.map((c) => (
             <button type="button" key={c} className={`chip c-${c}`} aria-pressed={f.color === c} aria-label={COLOR_LABEL[c]} onClick={() => set({ color: c })} style={{ width: 48, padding: 0, justifyContent: 'center', background: f.color === c ? 'var(--c)' : 'var(--cs)', borderColor: 'var(--c)' }}>

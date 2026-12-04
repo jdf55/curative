@@ -99,7 +99,7 @@ export function MedEdit() {
         setMode('pick');
       }
     } catch (e) {
-      setScanErr(e instanceof ApiError ? errorText(e.code) : 'تعذر قراءة الصورة. جرّب صورة أخرى.');
+      setScanErr(e instanceof ApiError ? errorText(e.code) : 'تعذّرت قراءة الصورة. جرّب صورة أخرى.');
       setMode('choose');
     } finally {
       if (fileRef.current) fileRef.current.value = '';
@@ -113,7 +113,7 @@ export function MedEdit() {
     if (!times.length || times.some((t) => !TIME_RE.test(t))) e.times = 'تأكد من أوقات التذكير';
     if (!s.everyDay && !s.days.length) e.days = 'اختر يومًا واحدًا على الأقل';
     const dur = Number(toLatinDigits(s.duration));
-    if (!s.ongoing && (!dur || dur < 1 || dur > 365)) e.duration = 'اكتب عدد أيام بين 1 و365';
+    if (!s.ongoing && (!dur || dur < 1 || dur > 365)) e.duration = 'اكتب عدد الأيام (من 1 إلى 365)';
     return e;
   };
 
@@ -134,7 +134,7 @@ export function MedEdit() {
     const e = validate(f);
     setErrors(e);
     if (Object.keys(e).length) {
-      toast('في معلومة ناقصة، صحّحها في الحقل المظلل بالأحمر');
+      toast('بعض المعلومات ناقصة. صحّح الحقل المحدد باللون الأحمر.');
       const first = Object.keys(e)[0];
       const el = document.getElementById(first === 'name' ? 'name' : first === 'duration' ? 'dur' : first === 'times' ? 'times-field' : 'days-field');
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -160,7 +160,7 @@ export function MedEdit() {
     try {
       const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : null;
       for (const i of picked) await saveMed(toInput(fromDraft(scan.meds[i]), path));
-      toast(`أضفنا ${countAr(picked.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} ✓ راجع أوقاتها من «أدويتي»`);
+      toast(`أضفنا ${countAr(picked.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} ✓. راجع أوقاتها في «أدويتي»`);
       nav('/meds', { replace: true });
     } catch {
       toast('تعذر حفظ بعض الأدوية. حاول مرة أخرى.');
@@ -197,7 +197,7 @@ export function MedEdit() {
           )}
           <div className="row" style={{ gap: 12 }}><hr className="sep grow" /><span className="muted small">أو</span><hr className="sep grow" /></div>
           <button className="btn btn-secondary btn-block" onClick={() => { setF(blank); setMode('form'); }}><Keyboard />أدخل البيانات يدويًا</button>
-          <div className="notice"><Sparkles aria-hidden /><p>نصيحة: صوّر الوجه الأمامي للعلبة في مكان مضيء، وخل الاسم والتركيز واضحين.</p></div>
+          <div className="notice"><Sparkles aria-hidden /><p>نصيحة: صوّر الوجه الأمامي للعلبة في مكان مضيء، واحرص أن يظهر الاسم والتركيز بوضوح.</p></div>
         </div>
       )}
 
@@ -218,7 +218,7 @@ export function MedEdit() {
                 <input type="checkbox" checked={picked.includes(i)} onChange={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} style={{ width: 26, height: 26, accentColor: 'var(--primary)' }} />
                 <div className="grow">
                   <b>{m.name} {m.strength}</b>
-                  <div className="muted small">{[m.form ? FORM_LABEL[m.form] : '', m.dose_amount, m.times?.length ? timesSummary(m.times) : 'الأوقات غير مكتوبة: سنضبطها 9 صباحًا'].filter(Boolean).join(' · ')}</div>
+                  <div className="muted small">{[m.form ? FORM_LABEL[m.form] : '', m.dose_amount, m.times?.length ? timesSummary(m.times) : 'الأوقات غير مذكورة، سنضبط التذكير على 9 صباحًا'].filter(Boolean).join(' · ')}</div>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={(e) => { e.preventDefault(); setF(fromDraft(m)); setMode('form'); }}>عدّل</button>
               </label>
@@ -236,7 +236,7 @@ export function MedEdit() {
             <div className="notice"><Sparkles aria-hidden />
               <div className="grow">
                 <p>عبّأنا البيانات من الصورة. <b>راجعها جيدًا</b> وصحّح أي خطأ قبل الحفظ.</p>
-                {scan.meds[0]?.confidence === 'low' && <p className="mt"><b>انتبه:</b> الصورة مو واضحة تمامًا، راجع الاسم والقوة بعناية.</p>}
+                {scan.meds[0]?.confidence === 'low' && <p className="mt"><b>انتبه:</b> الصورة ليست واضحة تمامًا، فراجع الاسم والتركيز بعناية.</p>}
               </div>
             </div>
           )}

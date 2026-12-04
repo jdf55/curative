@@ -26,7 +26,7 @@ export function applyPrefs(p: Pick<Profile, 'text_scale' | 'high_contrast' | 'th
   const dark = p.theme === 'dark' || (p.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#11100E' : '#0B5D45');
-  try { localStorage.setItem(LOCAL_PREFS, JSON.stringify(p)); } catch { /* private mode */ }
+  try { localStorage.setItem(LOCAL_PREFS, JSON.stringify({ text_scale: p.text_scale, high_contrast: p.high_contrast, theme: p.theme })); } catch { /* private mode */ }
 }
 
 export function restoreLocalPrefs() {
@@ -71,7 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (event === 'SIGNED_IN' && s) loadProfile(s.user.id);
-      if (event === 'SIGNED_OUT') setProfile(null);
+      if (event === 'SIGNED_OUT') {
+        setProfile(null);
+        disablePush().catch(() => {});
+        try { sessionStorage.clear(); } catch { /* ignore */ }
+      }
     });
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onScheme = () => setProfile((p) => { if (p) applyPrefs(p); return p; });

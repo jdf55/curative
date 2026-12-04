@@ -35,7 +35,7 @@ export function Today() {
     try {
       await logDose(med.id, date, time, status);
       if ('vibrate' in navigator) navigator.vibrate?.(30);
-      toast(status === 'taken' ? `سجّلنا ${med.name} ✓` : `تم تخطي ${med.name}`, { label: 'تراجع', run: () => undoDose(med.id, date, time) });
+      toast(status === 'taken' ? `سجّلنا جرعة ${med.name} ✓` : `سجّلنا تخطي جرعة ${med.name}`, { label: 'تراجع', run: () => undoDose(med.id, date, time) });
     } catch { toast('تعذر الحفظ. تأكد من الاتصال.'); }
   };
 
@@ -71,9 +71,9 @@ export function Today() {
             <ProgressRing done={takenCount} total={doses.length} />
             <div className="grow stack" style={{ gap: 6 }}>
               {doses.length === 0 ? <h2>لا توجد جرعات {day === 'today' ? 'اليوم' : 'أمس'}</h2>
-                : takenCount === doses.length ? <h2>أحسنت! أخذت كل جرعات {day === 'today' ? 'اليوم' : 'أمس'} 🎉</h2>
+                : takenCount === doses.length ? <h2>أحسنت، أخذت كل جرعات {day === 'today' ? 'اليوم' : 'أمس'} 🎉</h2>
                 : next ? <><span className="small" style={{ opacity: .85 }}>الجرعة القادمة</span><h2>{next.med.name}</h2><span className="small"><Clock size={16} style={{ verticalAlign: '-3px' }} /> {formatTime(next.time)}</span></>
-                : <h2>باقي {countAr(doses.length - takenCount, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')} لم تُسجل</h2>}
+                : <h2>باقي {countAr(doses.length - takenCount, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')} لم تُسجَّل</h2>}
               {st > 0 && <span className="badge" style={{ background: 'rgba(200,255,0,.18)', color: 'inherit', alignSelf: 'flex-start' }}><Flame aria-hidden /> التزام متواصل: {countAr(st, 'يوم', 'يومان', 'أيام', 'يومًا')}</span>}
             </div>
           </section>

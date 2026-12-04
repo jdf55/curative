@@ -17,6 +17,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloaded) return;
+    // don't throw away a half-filled form; the new version loads on the next visit
+    if (/\/meds\/(new|[^/]+\/edit)/.test(window.location.pathname) || window.location.pathname === '/welcome') return;
     reloaded = true;
     window.location.reload();
   });

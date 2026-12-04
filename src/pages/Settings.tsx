@@ -31,7 +31,7 @@ export function Settings() {
     // full history, not just what the app keeps loaded
     const all: unknown[] = [];
     for (let from = 0; from < 100_000; from += 1000) {
-      const { data: page, error } = await supabase.from('dose_logs').select('medication_id,scheduled_date,scheduled_time,status,logged_at').order('scheduled_date').range(from, from + 999);
+      const { data: page, error } = await supabase.from('dose_logs').select('medication_id,scheduled_date,scheduled_time,status,logged_at').order('id').range(from, from + 999);
       if (error) { toast('تعذر تجهيز النسخة'); return; }
       all.push(...(page || []));
       if (!page || page.length < 1000) break;
@@ -47,7 +47,7 @@ export function Settings() {
 
   const importLegacy = async () => {
     setBusy(true);
-    try { for (const m of legacy) await saveMed(m); clearLegacy(); toast(`نقلنا ${legacy.length} أدوية ✓`); }
+    try { for (const m of legacy) await saveMed(m); clearLegacy(); toast(`نقلنا أدويتك من النسخة القديمة (${legacy.length}) ✓`); }
     catch { toast('تعذر النقل'); } finally { setBusy(false); }
   };
 
@@ -94,12 +94,12 @@ export function Settings() {
           <hr className="sep" />
           <span className="row" style={{ fontWeight: 600 }}><Clock size={22} />تذكير ثانٍ إذا لم أسجل الجرعة بعد</span>
           <div className="chips">
-            {[[0, 'لا'], [15, '15 دقيقة'], [30, '30 دقيقة'], [60, 'ساعة']].map(([v, l]) => (
+            {[[0, 'لا أريد'], [15, 'بعد 15 دقيقة'], [30, 'بعد 30 دقيقة'], [60, 'بعد ساعة']].map(([v, l]) => (
               <button key={v} className="chip" aria-pressed={profile.followup_minutes === v} onClick={() => save({ followup_minutes: v as number })}>{l}</button>
             ))}
           </div>
           <hr className="sep" />
-          <div className="row-between"><div><h3>إخفاء اسم الدواء في الإشعار</h3><p className="muted small">يظهر «حان وقت دوائك» فقط على شاشة القفل</p></div>
+          <div className="row-between"><div><h3>إخفاء اسم الدواء في الإشعار</h3><p className="muted small">يظهر في الإشعار «حان وقت دوائك» بدل اسم الدواء</p></div>
             <Switch label="إخفاء اسم الدواء في الإشعار" checked={!!profile.private_notifications} onChange={(v) => save({ private_notifications: v })} /></div>
           <p className="tiny muted">المنطقة الزمنية: <span dir="ltr">{profile.timezone}</span>
             {Intl.DateTimeFormat().resolvedOptions().timeZone !== profile.timezone && (
@@ -119,7 +119,7 @@ export function Settings() {
         <h2 className="section-title"><ShieldCheck size={18} style={{ verticalAlign: '-3px' }} /> بياناتي وخصوصيتي</h2>
         <div className="list">
           <button className="list-item" onClick={exportData}><Download />تنزيل نسخة من بياناتي</button>
-          {legacy.length > 0 && <button className="list-item" onClick={importLegacy} disabled={busy}><Upload />نقل {legacy.length} أدوية من النسخة القديمة</button>}
+          {legacy.length > 0 && <button className="list-item" onClick={importLegacy} disabled={busy}><Upload />نقل أدوية النسخة القديمة (عددها {legacy.length})</button>}
           <Link className="list-item" to="/privacy"><ShieldCheck />سياسة الخصوصية</Link>
           <Link className="list-item" to="/terms"><FileText />شروط الاستخدام</Link>
         </div>

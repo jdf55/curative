@@ -15,7 +15,7 @@ interface Inter { pairs: Pair[]; food_notes: { med: string; note_ar: string }[];
 
 const SEV = {
   major: { label: 'تداخل مهم', cls: 'danger', icon: ShieldAlert },
-  moderate: { label: 'يحتاج انتباه', cls: 'warn', icon: TriangleAlert },
+  moderate: { label: 'يحتاج انتباهًا', cls: 'warn', icon: TriangleAlert },
   minor: { label: 'بسيط', cls: 'info', icon: Info },
 } as const;
 
@@ -80,10 +80,10 @@ export function Insights() {
 
       <div className="stack-lg">
         <section className="stat-grid" aria-label="ملخص الالتزام">
-          <div className="stat"><b>{pctText(s7.pct)}</b><span>الالتزام هذا الأسبوع</span></div>
+          <div className="stat"><b>{pctText(s7.pct)}</b><span>الالتزام آخر 7 أيام</span></div>
           <div className="stat"><b>{pctText(s30.pct)}</b><span>آخر 30 يومًا</span></div>
           <div className="stat"><b className="row" style={{ gap: 6 }}><Flame size={24} color="var(--warn)" />{st}</b><span>أيام التزام متواصل</span></div>
-          <div className="stat"><b>{s30.missed}</b><span>جرعات فائتة (30 يومًا)</span></div>
+          <div className="stat"><b>{s30.missed}</b><span>جرعات فائتة (آخر 30 يومًا)</span></div>
         </section>
 
         <section className="card" aria-label="الأسبوع">
@@ -131,7 +131,7 @@ export function Insights() {
                 const med = meds.find((m) => m.id === c.med_id);
                 return med ? (
                   <div key={i} className="action-card">
-                    <p style={{ fontWeight: 600 }}><Clock size={18} style={{ verticalAlign: '-3px' }} /> اقتراح: تذكير {med.name} الساعة {formatTime(c.to)} بدل {formatTime(c.from)}</p>
+                    <p style={{ fontWeight: 600 }}><Clock size={18} style={{ verticalAlign: '-3px' }} /> اقتراح: تذكير {med.name} الساعة {formatTime(c.to)} بدلًا من {formatTime(c.from)}</p>
                     <p className="small muted mt">{c.reason_ar}</p>
                     <button className="btn btn-primary btn-sm mt" onClick={() => applyChange(c)}>طبّق التغيير</button>
                   </div>
@@ -146,13 +146,13 @@ export function Insights() {
           <div className="row"><ShieldAlert color="var(--primary)" aria-hidden /><h2>فحص تداخل الأدوية</h2></div>
           {!aiOk ? <AiConsent compact /> : (
             <>
-              <p className="muted small">نفحص أدويتك الحالية مع بعض بالاعتماد على نشرات الأدوية الرسمية (FDA). تقدر تضيف دواءً تفكر تأخذه لنفحصه معها.</p>
+              <p className="muted small">نفحص أدويتك الحالية معًا، ونعتمد أولًا على نشرات الأدوية الرسمية (FDA). وتقدر تضيف دواءً تفكر في أخذه لنفحصه معها.</p>
               <div className="field">
                 <label htmlFor="cand">دواء جديد تفكر فيه (اختياري)</label>
                 <input id="cand" className="input" value={candidate} onChange={(e) => setCandidate(e.target.value)} maxLength={80} placeholder="مثال: بروفين" />
               </div>
               <button className="btn btn-soft btn-block" onClick={() => runInter(candidate.trim())} disabled={interBusy || (active.length < 2 && !candidate.trim())}>
-                {interBusy ? <><Spinner small />نفحص… قد يستغرق 20 ثانية</> : <><ShieldAlert />افحص التداخلات</>}
+                {interBusy ? <><Spinner small />نفحص أدويتك… قد يستغرق حتى دقيقة</> : <><ShieldAlert />افحص التداخلات</>}
               </button>
               {active.length < 2 && !candidate.trim() && <p className="tiny muted">تحتاج دواءين على الأقل، أو اكتب دواءً جديدًا لفحصه مع دوائك.</p>}
 
@@ -180,7 +180,7 @@ export function Insights() {
                     <div key={i} className="notice"><Utensils aria-hidden /><p><b>{f.med}:</b> {f.note_ar}</p></div>
                   ))}
                   <p className="tiny muted">فحصنا: {inter.checked.join('، ')}.{inter.sources.length > 0 && <> نشرات رسمية: <span dir="ltr">{inter.sources.join(', ')}</span>.</>}</p>
-                  <div className="notice warn"><TriangleAlert aria-hidden /><p>هذه معلومات للتوعية وليست تشخيصًا. <b>لا توقف أو تغيّر أي دواء</b> قبل سؤال طبيبك أو الصيدلي. للاستشارة الصحية اتصل بـ <a href="tel:937" style={{ color: 'inherit' }}>937</a>.</p></div>
+                  <div className="notice warn"><TriangleAlert aria-hidden /><p>هذه المعلومات للتوعية فقط، وليست تشخيصًا ولا نصيحة علاجية. <b>لا توقف أي دواء ولا تغيّر جرعته</b> قبل استشارة طبيبك أو الصيدلي. للاستشارات الصحية اتصل بوزارة الصحة على <a href="tel:937" style={{ color: 'inherit' }}>937</a>، وفي الطوارئ اتصل بالإسعاف على 997.</p></div>
                   <a className="tiny muted row" href="https://open.fda.gov/apis/drug/label/" target="_blank" rel="noopener noreferrer" style={{ gap: 4 }}><ExternalLink size={14} />عن مصدر البيانات</a>
                 </div>
               )}

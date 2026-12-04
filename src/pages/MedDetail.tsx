@@ -32,7 +32,7 @@ export function MedDetail() {
 
   const toggle = async () => {
     setBusy(true);
-    try { await setActive(med.id, !med.active); toast(med.active ? 'أوقفنا التذكير مؤقتًا' : 'رجعنا التذكير ✓'); }
+    try { await setActive(med.id, !med.active); toast(med.active ? 'أوقفنا التذكير مؤقتًا' : 'استأنفنا التذكير ✓'); }
     catch { toast('تعذر الحفظ'); } finally { setBusy(false); }
   };
 
@@ -71,7 +71,7 @@ export function MedDetail() {
         <div className="list">
           <Row icon={Clock} label="الأوقات" value={med.times.map(formatTime).join('، ') || '—'} />
           {med.dose_amount && <Row icon={FlaskConical} label="الجرعة" value={med.dose_amount} />}
-          <Row icon={Utensils} label="مع الأكل" value={FOOD_LABEL[med.with_food]} />
+          <Row icon={Utensils} label="الأكل" value={FOOD_LABEL[med.with_food]} />
           <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${formatDateShort(med.start_date)}${med.end_date ? ` إلى ${formatDateShort(med.end_date)}` : ' · مستمر'}`} />
           {med.notes && <Row icon={StickyNote} label="ملاحظات" value={med.notes} />}
         </div>
@@ -90,7 +90,7 @@ export function MedDetail() {
       </div>
 
       <ConfirmSheet open={confirmDel} onClose={() => setConfirmDel(false)} title={`حذف ${med.name}؟`} danger busy={busy} confirmLabel="نعم، احذفه نهائيًا" onConfirm={del}
-        body="سيُحذف الدواء وسجل جرعاته وصورته نهائيًا ولا يمكن استرجاعها. إذا كنت تريد التوقف لفترة فقط، استخدم «إيقاف التذكير مؤقتًا»." />
+        body="سيُحذف الدواء وسجل جرعاته وصورته نهائيًا ولا يمكن استرجاعها. إذا أردت إيقاف التذكير لفترة فقط، فاستخدم «إيقاف التذكير مؤقتًا»." />
     </main>
   );
 }

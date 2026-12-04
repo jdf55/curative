@@ -130,7 +130,7 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
   const r = 46, c = 2 * Math.PI * r;
   const pct = total ? done / total : 0;
   return (
-    <div className="ring" role="img" aria-label={`أخذت ${done} من ${total} جرعات اليوم`}>
+    <div className="ring" role="img" aria-label={`جرعات اليوم: أخذت ${done} من ${total}`}>
       <svg viewBox="0 0 112 112">
         <circle className="track" cx="56" cy="56" r={r} fill="none" strokeWidth="10" />
         <circle className="bar" cx="56" cy="56" r={r} fill="none" strokeWidth="10" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} />

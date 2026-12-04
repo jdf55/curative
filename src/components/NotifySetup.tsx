@@ -27,12 +27,12 @@ export function NotifySetup({ compact }: { compact?: boolean }) {
     else if (r === 'denied') setState('denied');
     else if (r === 'needs_install') setState('needs_install');
     else if (r === 'unsupported') setState('unsupported');
-    else toast('تعذر تفعيل الإشعارات. حاول مرة أخرى.');
+    else toast('تعذر تفعيل التذكيرات. حاول مرة أخرى.');
   };
 
   const test = async () => {
     setBusy(true);
-    try { await api('push/test'); toast('أرسلنا تنبيهًا تجريبيًا، تفقد جوالك'); }
+    try { await api('push/test'); toast('أرسلنا تنبيهًا تجريبيًا. تفقّد جوالك.'); }
     catch (e) { toast(errorText(e instanceof ApiError ? e.code : '')); }
     finally { setBusy(false); }
   };
@@ -43,7 +43,7 @@ export function NotifySetup({ compact }: { compact?: boolean }) {
     return (
       <div className="card tint stack">
         <div className="row"><Smartphone aria-hidden /><h3>خطوة مهمة لمستخدمي الآيفون</h3></div>
-        <p className="small">حتى تصلك التنبيهات على الآيفون، أضف دوائي للشاشة الرئيسية ثم افتحه من الأيقونة:</p>
+        <p className="small">حتى تصلك التنبيهات على الآيفون، أضف دوائي إلى الشاشة الرئيسية ثم افتحه من الأيقونة:</p>
         <ol className="small" style={{ margin: 0, paddingInlineStart: 22, lineHeight: 2 }}>
           <li>اضغط زر المشاركة <Share size={18} style={{ verticalAlign: '-3px' }} /> أسفل متصفح سفاري.</li>
           <li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> <SquarePlus size={18} style={{ verticalAlign: '-3px' }} />.</li>
@@ -58,7 +58,7 @@ export function NotifySetup({ compact }: { compact?: boolean }) {
   if (state === 'denied') {
     return (
       <div className="notice warn"><BellRing aria-hidden />
-        <p>الإشعارات محظورة لهذا الموقع. افتح إعدادات المتصفح ← إعدادات الموقع ← الإشعارات، واسمح لـ «دوائي»، ثم ارجع لهذه الصفحة.</p>
+        <p>الإشعارات موقوفة لهذا الموقع. افتح إعدادات المتصفح ← إعدادات الموقع ← الإشعارات، واسمح لـ «دوائي»، ثم ارجع لهذه الصفحة.</p>
       </div>
     );
   }
@@ -66,7 +66,7 @@ export function NotifySetup({ compact }: { compact?: boolean }) {
     return (
       <div className="stack">
         <div className="notice ok"><CheckCircle2 aria-hidden /><p>التذكيرات مفعّلة على هذا الجهاز.</p></div>
-        <button className="btn btn-secondary btn-block" onClick={test} disabled={busy}>{busy ? <Spinner small /> : <BellRing />}جرّب تنبيهًا الآن</button>
+        <button className="btn btn-secondary btn-block" onClick={test} disabled={busy}>{busy ? <Spinner small /> : <BellRing />}أرسل تنبيهًا تجريبيًا</button>
       </div>
     );
   }

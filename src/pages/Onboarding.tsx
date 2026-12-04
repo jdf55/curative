@@ -66,7 +66,7 @@ export function Onboarding() {
       {step === 1 && (
         <div className="stack-lg">
           <div className="row"><Type aria-hidden /><h1>حجم الخط</h1></div>
-          <p className="muted">اختر الحجم المريح لعينك. تقدر تغيّره لاحقًا من الإعدادات.</p>
+          <p className="muted">اختر الحجم المريح لعينيك. تقدر تغيّره لاحقًا من الإعدادات.</p>
           <div className="chips" role="radiogroup" aria-label="حجم الخط">
             {SCALES.map((s) => (
               <button key={s.v} role="radio" aria-checked={profile?.text_scale === s.v} className={`chip${profile?.text_scale === s.v ? ' on' : ''}`} onClick={() => updateProfile({ text_scale: s.v })}>{s.label}</button>
@@ -89,7 +89,7 @@ export function Onboarding() {
           <h1>التذكيرات</h1>
           <p className="muted">أهم ميزة في دوائي: تنبيه في وقت كل جرعة حتى لو كان التطبيق مقفلًا.</p>
           <NotifySetup />
-          <button className="btn btn-secondary btn-block" onClick={() => setStep(3)}>التالي (أو لاحقًا) <ArrowLeft /></button>
+          <button className="btn btn-secondary btn-block" onClick={() => setStep(3)}>التالي، وتقدر تفعّلها لاحقًا <ArrowLeft /></button>
         </div>
       )}
 
@@ -98,9 +98,9 @@ export function Onboarding() {
           <h1>المساعد الذكي</h1>
           <div className="stack">
             <div className="feature"><div className="ic"><Camera aria-hidden /></div><p className="small">قراءة صور علب الأدوية والوصفات لتعبئة البيانات تلقائيًا.</p></div>
-            <div className="feature"><div className="ic"><Bot aria-hidden /></div><p className="small">مساعد تكلمه بالعربي لتنظيم أدويتك، وتحليل التزامك، وفحص التداخلات.</p></div>
+            <div className="feature"><div className="ic"><Bot aria-hidden /></div><p className="small">مساعد تكلّمه بالعربي لتنظيم أدويتك، وتحليل التزامك، وفحص التداخلات.</p></div>
             <div className="feature"><div className="ic"><ShieldCheck aria-hidden /></div>
-              <p className="small">لتشغيل هذه المزايا نرسل الصورة أو السؤال وقائمة أدويتك إلى خدمة Google Gemini لمعالجتها لحظيًا. لا نرسل اسمك أو بريدك، ولا نحفظ صور المسح إلا إذا اخترت إرفاقها بالدواء. قد تستخدم Google المحتوى لتحسين خدماتها.</p></div>
+              <p className="small">لتشغيل هذه المزايا نرسل الصورة أو السؤال وقائمة أدويتك إلى خدمة Google Gemini لمعالجتها لحظيًا. لا نرسل اسمك أو بريدك، ولا نحفظ الصور إلا إذا اخترت إرفاقها بالدواء. قد تستخدم Google المحتوى لتحسين خدماتها.</p></div>
           </div>
           <label className="row card flat" style={{ cursor: 'pointer' }}>
             <input type="checkbox" checked={aiOk} onChange={(e) => setAiOk(e.target.checked)} style={{ width: 26, height: 26, accentColor: 'var(--primary)' }} />
@@ -110,11 +110,11 @@ export function Onboarding() {
           {legacy.length > 0 && (
             <label className="row card tint" style={{ cursor: 'pointer' }}>
               <input type="checkbox" checked={importOld} onChange={(e) => setImportOld(e.target.checked)} style={{ width: 26, height: 26, accentColor: 'var(--primary)' }} />
-              <span>وجدنا {legacy.length} أدوية من النسخة القديمة على هذا الجهاز. انقلها لحسابي</span>
+              <span>وجدنا أدوية من النسخة القديمة على هذا الجهاز (عددها {legacy.length}). انقلها إلى حسابي</span>
             </label>
           )}
           <button className="btn btn-primary btn-block" onClick={finish} disabled={busy}>{busy ? <Spinner small /> : 'ابدأ استخدام دوائي'}</button>
-          <p className="tiny muted center">بالمتابعة أنت توافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
+          <p className="tiny muted center">بالمتابعة توافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
         </div>
       )}
     </main>

@@ -30,7 +30,7 @@ export function Meds() {
       {!ready ? <div className="stack"><div className="skeleton" style={{ height: 96 }} /><div className="skeleton" style={{ height: 96 }} /></div>
         : meds.length === 0 ? (
           <Empty icon={<Pill />} title="لا توجد أدوية بعد" text="أضف أدويتك ليذكّرك دوائي بمواعيدها.">
-            <button className="btn btn-primary btn-block" onClick={() => nav('/meds/new')}><Plus />أضف دواء</button>
+            <button className="btn btn-primary btn-block" onClick={() => nav('/meds/new')}><Plus />أضف دواءً</button>
           </Empty>
         ) : (
           <div className="stack">

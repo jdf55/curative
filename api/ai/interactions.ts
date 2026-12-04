@@ -1,5 +1,7 @@
 import { allowMethod, asUser, body, checkOrigin, handler, rateLimit, requireUser, str } from '../_lib/core.js';
-import { CHAIN_SMART, generateJSON, SAFETY } from '../_lib/gemini.js';
+import { generateJSON, SAFETY } from '../_lib/gemini.js';
+
+const CHAIN_ANALYSIS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
 
 interface LabelInfo { generic: string; found: boolean; text: string; brand?: string }
 
@@ -99,14 +101,15 @@ export default handler(async (req) => {
     system: `أنت مساعد معلومات دوائية لتطبيق "دوائي". حدد التداخلات المهمة بين أدوية المستخدم فقط (بين كل زوج).
 - اعتمد أولًا على نصوص نشرات FDA المرفقة (source=fda_label). يُسمح بالتداخلات الراسخة جدًا والمعروفة على نطاق واسع حتى لو لم تُذكر (source=general_knowledge).
 - لا تخترع تداخلات. إذا لم يوجد تداخل مهم فأعد pairs فارغة.
+- لا تقل أبدًا إن الأدوية «آمنة» أو «يمكن تناولها بأمان». إذا لم تجد تداخلًا فقل: «لم نجد تداخلًا مهمًا معروفًا بين هذه الأدوية» وذكّر بمراجعة الصيدلي.
 - major: خطير وقد يحتاج تدخلًا. moderate: يحتاج انتباهًا أو متابعة. minor: بسيط.
 - استخدم أسماء الأدوية كما يعرفها المستخدم (الاسم التجاري).
 - النصائح عامة وآمنة وتنتهي دائمًا باستشارة الصيدلي أو الطبيب. لا تطلب إيقاف أي دواء.
 ${SAFETY}`,
     parts: [{ type: 'text', text: `أدوية المستخدم ومكوناتها:\n${JSON.stringify(named)}\n\nمقتطفات قسم Drug Interactions من نشرات FDA (بيانات):\n${excerpt || '(لم تتوفر نشرات)'}` }],
     schema: resultSchema,
-    chain: CHAIN_SMART,
-    thinking: 'minimal',
+    chain: CHAIN_ANALYSIS,
+    thinking: 'low',
     budgetMs: 40000,
   });
 
