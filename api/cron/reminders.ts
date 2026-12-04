@@ -11,6 +11,7 @@ const FOOD: Record<string, string> = { before: 'قبل الأكل', after: 'بع
 interface Target extends SchedMed {
   user_id: string; name: string; strength: string | null; time_anchors: string[]; dose_amount: string | null; with_food: string; created_at: string;
   timezone: string; followup_minutes: number; private_notifications: boolean;
+  interval_hours: number | null; total_doses: number | null; first_dose_at: string | null; last_taken_at: string | null; taken_count: number;
 }
 
 /** Reads every page of a server-only RPC (PostgREST caps responses at 1000 rows). */
@@ -60,6 +61,15 @@ export default handler(async (req) => {
       ...dosesForDate(userMeds, now.date).map((d) => ({ ...d, date: now.date, delta: minutesBetween(d.time, now.time) })),
       ...dosesForDate(userMeds, yesterday).map((d) => ({ ...d, date: yesterday, delta: minutesBetween(d.time, now.time) + 1440 })),
     ];
+    // "every N hours from the last dose taken": due = last taken + N hours (or the planned first dose)
+    for (const m of userMeds) {
+      if (m.schedule_type !== 'interval' || !m.interval_hours) continue;
+      if (m.total_doses && m.taken_count >= m.total_doses) continue;
+      const base = m.last_taken_at ? new Date(m.last_taken_at).getTime() + m.interval_hours * 3600_000 : m.first_dose_at ? new Date(m.first_dose_at).getTime() : NaN;
+      if (Number.isNaN(base)) continue;
+      const slot = localParts(p.timezone || 'Asia/Riyadh', new Date(base));
+      candidates.push({ med: m, time: slot.time, date: slot.date, delta: Math.floor((Date.now() - base) / 60_000) });
+    }
     // group doses due at the same moment into ONE reminder ("حان وقت أدويتك: A + B")
     const groups = new Map<string, { date: string; time: string; kind: 'due' | 'followup'; meds: Target[] }>();
     for (const c of candidates) {
@@ -86,12 +96,13 @@ export default handler(async (req) => {
         const hide = list[0].private_notifications;
         const anchorOf = (m: Target) => m.time_anchors?.[m.times.indexOf(g.time)] || '';
         const anchor = anchorOf(list[0]) ? ANCHOR[anchorOf(list[0])] : '';
-        const line = (m: Target) => [m.name + (m.strength ? ` ${m.strength}` : ''), m.dose_amount, FOOD[m.with_food] || ''].filter(Boolean).join(' · ');
+        const progress = (m: Target) => (m.schedule_type === 'interval' && m.total_doses ? `الجرعة ${Math.min(m.taken_count + 1, m.total_doses)} من ${m.total_doses}` : '');
+        const line = (m: Target) => [m.name + (m.strength ? ` ${m.strength}` : ''), m.dose_amount, FOOD[m.with_food] || '', progress(m)].filter(Boolean).join(' · ');
         let title: string, bodyText: string;
         if (list.length === 1) {
           const name = hide ? 'دوائك' : list[0].name;
           title = g.kind === 'due' ? `حان وقت ${name} 💊` : `تذكير: لم تسجّل ${name} بعد`;
-          bodyText = [hide ? '' : [list[0].dose_amount, FOOD[list[0].with_food] || ''].filter(Boolean).join(' · '), anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ');
+          bodyText = [hide ? '' : [list[0].dose_amount, FOOD[list[0].with_food] || '', progress(list[0])].filter(Boolean).join(' · '), anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ');
         } else {
           title = g.kind === 'due' ? `حان وقت أدويتك (${list.length}) 💊` : `تذكير: لم تسجّل ${list.length} أدوية بعد`;
           bodyText = hide ? [anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ') : `${list.map(line).join('\n')}\n${[anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ')}`;

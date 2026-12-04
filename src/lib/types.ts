@@ -13,6 +13,10 @@ export interface Medication {
   with_food: WithFood;
   times: string[];
   time_anchors: string[];
+  schedule_type: 'fixed' | 'interval';
+  interval_hours: number | null;
+  total_doses: number | null;
+  first_dose_at: string | null;
   days_of_week: number[] | null;
   start_date: string;
   end_date: string | null;
@@ -65,6 +69,8 @@ export interface MedDraft {
   dose_amount?: string;
   times?: string[];
   time_anchors?: string[];
+  interval_hours?: number;
+  total_doses?: number;
   duration_days?: number;
   with_food?: WithFood;
   notes?: string;

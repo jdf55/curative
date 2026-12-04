@@ -5,7 +5,7 @@ import { useData } from '../state/data';
 import { ConfirmSheet, MedThumb, useToast } from '../components/ui';
 import { SeparationCard } from '../components/SeparationCard';
 import { adherence, addDays } from '../../shared/schedule';
-import { ANCHOR_LABEL, daysSummary, FOOD_LABEL, FORM_LABEL, formatDateShort, formatTime, timesSummary } from '../lib/labels';
+import { ANCHOR_LABEL, countAr, intervalLabel, daysSummary, FOOD_LABEL, FORM_LABEL, formatDateShort, formatTime, timesSummary } from '../lib/labels';
 import { speak } from '../lib/speech';
 
 export function MedDetail() {
@@ -70,10 +70,10 @@ export function MedDetail() {
         </div>
 
         <div className="list">
-          <Row icon={Clock} label="الأوقات" value={med.times.map((t, i) => formatTime(t) + (med.time_anchors?.[i] ? ` (${ANCHOR_LABEL[med.time_anchors[i]]})` : '')).join('، ') || '—'} />
+          {med.schedule_type === 'interval' ? <Row icon={Clock} label="المواعيد" value={`${intervalLabel(med.interval_hours || 24)} من آخر جرعة أخذتها${med.total_doses ? ` · ${countAr(med.total_doses, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')}` : ''}`} /> : <Row icon={Clock} label="الأوقات" value={med.times.map((t, i) => formatTime(t) + (med.time_anchors?.[i] ? ` (${ANCHOR_LABEL[med.time_anchors[i]]})` : '')).join('، ') || '—'} />}
           {med.dose_amount && <Row icon={FlaskConical} label="الجرعة" value={med.dose_amount} />}
           <Row icon={Utensils} label="الأكل" value={FOOD_LABEL[med.with_food]} />
-          <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${formatDateShort(med.start_date)}${med.end_date ? ` إلى ${formatDateShort(med.end_date)}` : ' · مستمر'}`} />
+          {med.schedule_type !== 'interval' && <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${formatDateShort(med.start_date)}${med.end_date ? ` إلى ${formatDateShort(med.end_date)}` : ' · مستمر'}`} />}
           {med.notes && <Row icon={StickyNote} label="ملاحظات" value={med.notes} />}
         </div>
 

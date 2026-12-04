@@ -30,6 +30,7 @@ export function MedEdit() {
   const blank: FormState = {
     name: '', generic_name: '', strength: '', form: 'tablet', dose_amount: '', times: ['09:00'], anchors: [],
     everyDay: true, days: [], ongoing: true, duration: '', start_date: now.date, with_food: 'any', color: 'green', notes: '',
+    scheduleType: 'fixed', intervalHours: '24', totalDoses: '',
   };
   const [f, setF] = useState<FormState>(blank);
   const [mode, setMode] = useState<'choose' | 'scanning' | 'pick' | 'form'>(id || params.get('manual') ? 'form' : 'choose');
@@ -52,6 +53,7 @@ export function MedEdit() {
       everyDay: !existing.days_of_week?.length || existing.days_of_week.length === 7, days: existing.days_of_week || [],
       ongoing: !existing.end_date, duration: days ? String(days) : '', start_date: existing.start_date,
       with_food: existing.with_food, color: existing.color, notes: existing.notes || '',
+      scheduleType: existing.schedule_type || 'fixed', intervalHours: String(existing.interval_hours || 24), totalDoses: existing.total_doses ? String(existing.total_doses) : '',
     });
   }, [existing]);
 
@@ -70,6 +72,7 @@ export function MedEdit() {
     ...blank,
     name: d.name || '', generic_name: d.generic_name || '', strength: d.strength || '', form: d.form || 'tablet',
     dose_amount: d.dose_amount || '', ...draftTimes(d),
+    ...(d.interval_hours ? { scheduleType: 'interval' as const, intervalHours: String(d.interval_hours), totalDoses: d.total_doses ? String(d.total_doses) : '' } : {}),
     ongoing: !d.duration_days, duration: d.duration_days ? String(d.duration_days) : '',
     with_food: d.with_food || 'any', notes: d.notes || '',
   });
@@ -116,6 +119,13 @@ export function MedEdit() {
   const validate = (s: FormState) => {
     const e: Record<string, string> = {};
     if (!s.name.trim()) e.name = 'اكتب اسم الدواء';
+    if (s.scheduleType === 'interval') {
+      const h = Number(toLatinDigits(s.intervalHours));
+      if (!h || h < 1 || h > 720) e.interval = 'اكتب عدد الساعات بين الجرعات (من 1 إلى 720)';
+      const t = s.totalDoses ? Number(toLatinDigits(s.totalDoses)) : 0;
+      if (s.totalDoses && (!t || t < 1 || t > 365)) e.total = 'اكتب عدد الجرعات (من 1 إلى 365) أو اتركه فارغًا';
+      return e;
+    }
     const times = [...new Set(s.times)];
     if (!times.length || times.some((t) => !TIME_RE.test(t))) e.times = 'تأكد من أوقات التذكير';
     if (!s.everyDay && !s.days.length) e.days = 'اختر يومًا واحدًا على الأقل';
@@ -126,7 +136,20 @@ export function MedEdit() {
 
   const toInput = (s: FormState, photo_path: string | null | undefined): Partial<MedInput> => {
     const dur = Number(toLatinDigits(s.duration));
+    const common = {
+      name: s.name.trim(), generic_name: s.generic_name.trim() || null, strength: s.strength.trim() || null, form: s.form,
+      dose_amount: s.dose_amount.trim() || null, with_food: s.with_food, color: s.color, notes: s.notes.trim() || null,
+      ...(photo_path !== undefined ? { photo_path } : {}),
+    };
+    if (s.scheduleType === 'interval') {
+      return {
+        ...common, schedule_type: 'interval', times: [], time_anchors: [], days_of_week: null, end_date: null,
+        start_date: existing?.start_date || now.date,
+        interval_hours: Number(toLatinDigits(s.intervalHours)), total_doses: s.totalDoses ? Number(toLatinDigits(s.totalDoses)) : null,
+      };
+    }
     return {
+      schedule_type: 'fixed', interval_hours: null, total_doses: null,
       name: s.name.trim(), generic_name: s.generic_name.trim() || null, strength: s.strength.trim() || null, form: s.form,
       dose_amount: s.dose_amount.trim() || null, with_food: s.with_food, color: s.color, notes: s.notes.trim() || null,
       ...(() => { const n = normalizeTimes(s.times, s.anchors); return { times: n.times, time_anchors: n.anchors }; })(),
@@ -143,7 +166,7 @@ export function MedEdit() {
     if (Object.keys(e).length) {
       toast('بعض المعلومات ناقصة. صحّح الحقل المحدد باللون الأحمر.');
       const first = Object.keys(e)[0];
-      const el = document.getElementById(first === 'name' ? 'name' : first === 'duration' ? 'dur' : first === 'times' ? 'times-field' : 'days-field');
+      const el = document.getElementById(({ name: 'name', duration: 'dur', times: 'times-field', interval: 'ih', total: 'td' } as Record<string, string>)[first] || 'days-field');
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (el instanceof HTMLInputElement) setTimeout(() => el.focus(), 300);
       return;

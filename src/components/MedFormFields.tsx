@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import type { MedColor, MedForm, WithFood } from '../lib/types';
-import { ANCHOR_LABEL, COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
+import { ANCHOR_LABEL, INTERVAL_OPTIONS, intervalLabel, COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
 import { ANCHORS, anchorTime, type Anchor, type Routine } from '../../shared/schedule';
 import { FormIcon } from './ui';
 
@@ -12,6 +12,9 @@ export interface FormState {
   dose_amount: string;
   times: string[];
   anchors: string[];
+  scheduleType: 'fixed' | 'interval';
+  intervalHours: string;
+  totalDoses: string;
   everyDay: boolean;
   days: number[];
   ongoing: boolean;
@@ -59,6 +62,37 @@ export function MedFormFields({ f, set, errors, routine }: { f: FormState; set: 
         </div>
       </div>
 
+      <div className="field">
+        <span className="label">طريقة المواعيد</span>
+        <div className="chips">
+          <button type="button" className="chip" aria-pressed={f.scheduleType === 'fixed'} onClick={() => set({ scheduleType: 'fixed' })}>أوقات ثابتة كل يوم</button>
+          <button type="button" className="chip" aria-pressed={f.scheduleType === 'interval'} onClick={() => set({ scheduleType: 'interval', intervalHours: f.intervalHours || '24' })}>كل عدد ساعات من آخر جرعة</button>
+        </div>
+        {f.scheduleType === 'interval' && (
+          <div className="stack">
+            <p className="hint">مثال: 4 حبات، كل حبة بعد 24 ساعة من التي قبلها. الجرعة التالية تُحسب من الوقت الذي أخذت فيه الجرعة السابقة فعلًا، حتى لو تأخرت.</p>
+            <div className="chips" role="group" aria-label="المدة بين الجرعات">
+              {INTERVAL_OPTIONS.map((h) => (
+                <button type="button" key={h} className="chip" aria-pressed={Number(f.intervalHours) === h} onClick={() => set({ intervalHours: String(h) })}>{intervalLabel(h)}</button>
+              ))}
+            </div>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="ih">أو اكتب عدد الساعات</label>
+                <input id="ih" className={`input${errors.interval ? ' invalid' : ''}`} inputMode="numeric" value={f.intervalHours} onChange={(e) => set({ intervalHours: e.target.value.replace(/[^\d٠-٩]/g, '').slice(0, 3) })} />
+              </div>
+              <div className="field">
+                <label htmlFor="td">عدد الجرعات (اتركه فارغًا إذا مستمر)</label>
+                <input id="td" className={`input${errors.total ? ' invalid' : ''}`} inputMode="numeric" value={f.totalDoses} onChange={(e) => set({ totalDoses: e.target.value.replace(/[^\d٠-٩]/g, '').slice(0, 3) })} placeholder="مثال: 4" />
+              </div>
+            </div>
+            {(errors.interval || errors.total) && <span className="error-text">{errors.interval || errors.total}</span>}
+            <p className="hint">بعد الحفظ، اضغط «أخذت أول جرعة» في صفحة اليوم وقت ما تأخذها، ونذكّرك بالباقي في مواعيدها.</p>
+          </div>
+        )}
+      </div>
+
+      {f.scheduleType === 'fixed' && (<>
       <div className="field" id="times-field">
         <span className="label">كم مرة في اليوم؟</span>
         <div className="chips">
@@ -129,6 +163,8 @@ export function MedFormFields({ f, set, errors, routine }: { f: FormState; set: 
         </div>
         {errors.duration && <span className="error-text">{errors.duration}</span>}
       </div>
+
+      </>)}
 
       <div className="field">
         <span className="label">قبل الأكل أو بعده؟</span>

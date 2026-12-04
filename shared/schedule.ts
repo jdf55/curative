@@ -9,6 +9,8 @@ export interface SchedMed {
   end_date: string | null;
   /** local "YYYY-MM-DD HH:MM" when the medication was added; earlier doses are not expected */
   skip_before?: string | null;
+  /** 'interval' medicines follow the last dose actually taken, not the clock */
+  schedule_type?: string | null;
 }
 
 export interface SchedLog {
@@ -53,7 +55,7 @@ export function addDays(date: string, n: number): string {
 }
 
 export function isMedOnDate(med: SchedMed, date: string): boolean {
-  if (!med.active) return false;
+  if (!med.active || med.schedule_type === 'interval') return false;
   if (date < med.start_date) return false;
   if (med.end_date && date > med.end_date) return false;
   if (med.days_of_week && med.days_of_week.length && !med.days_of_week.includes(dowOf(date))) return false;
@@ -229,4 +231,41 @@ export function suggestSeparatedTime(moving: string, fixed: string, gap: number)
   if (later && t < fixed) return shift(fixed, -gap);
   if (!later && t > fixed) return shift(fixed, gap);
   return t;
+}
+
+/* ───────── interval schedules ("every N hours from the last dose taken") ───────── */
+
+export interface IntervalMed {
+  id: string; active: boolean; schedule_type?: string | null; interval_hours?: number | null;
+  total_doses?: number | null; first_dose_at?: string | null;
+}
+export interface IntervalStatus {
+  taken: number;
+  remaining: number | null;   // null = ongoing
+  done: boolean;
+  started: boolean;
+  lastTaken: Date | null;
+  nextDue: Date | null;       // null when done, or not started and not planned
+}
+
+export function intervalStatus(med: IntervalMed, logs: { medication_id: string; status: string; logged_at?: string | null }[]): IntervalStatus {
+  const taken = logs.filter((l) => l.medication_id === med.id && l.status === 'taken' && l.logged_at)
+    .map((l) => new Date(l.logged_at as string)).filter((d) => !Number.isNaN(d.getTime())).sort((a, b) => a.getTime() - b.getTime());
+  const count = taken.length;
+  const total = med.total_doses || null;
+  const done = !!total && count >= total;
+  const lastTaken = count ? taken[count - 1] : null;
+  const hours = med.interval_hours || 24;
+  let nextDue: Date | null = null;
+  if (!done && med.active) {
+    if (lastTaken) nextDue = new Date(lastTaken.getTime() + hours * 3600_000);
+    else if (med.first_dose_at) nextDue = new Date(med.first_dose_at);
+  }
+  return { taken: count, remaining: total ? Math.max(0, total - count) : null, done, started: count > 0, lastTaken, nextDue };
+}
+
+/** Local date/time slot used to store an interval dose in dose_logs. */
+export function slotOf(at: Date, tz: string) {
+  const p = localParts(tz, at);
+  return { date: p.date, time: p.time };
 }

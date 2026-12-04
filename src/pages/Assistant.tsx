@@ -5,7 +5,7 @@ import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
-import { ANCHOR_LABEL, errorText, FOOD_LABEL, formatDateShort, formatTime, gapLabel, presetTimes } from '../lib/labels';
+import { ANCHOR_LABEL, intervalLabel, errorText, FOOD_LABEL, formatDateShort, formatTime, gapLabel, presetTimes } from '../lib/labels';
 import { speak, speechInputSupported, startDictation, stopSpeaking } from '../lib/speech';
 import { AiConsent } from '../components/AiConsent';
 import { useToast } from '../components/ui';
@@ -14,7 +14,7 @@ import { addDays, anchorTime, normalizeTimes, type Anchor } from '../../shared/s
 
 interface Action {
   type: 'add_medication' | 'update_medication' | 'pause_medication' | 'log_dose' | 'check_interactions' | 'scan_photo' | 'analyze_adherence' | 'add_separation';
-  time_anchors?: string[]; separate_from_med_id?: string; gap_minutes?: number;
+  time_anchors?: string[]; separate_from_med_id?: string; gap_minutes?: number; interval_hours?: number; total_doses?: number;
   summary_ar: string; med_id?: string; name?: string; generic_name?: string; strength?: string; form?: MedForm; dose_amount?: string;
   times?: string[]; duration_days?: number; with_food?: WithFood; notes?: string; date?: string; time?: string; status?: 'taken' | 'skipped';
   state?: 'pending' | 'done' | 'cancelled' | 'running';
@@ -99,8 +99,9 @@ export function Assistant() {
           const r = resolve(a);
           await saveMed({
             name: (a.name || '').slice(0, 80), generic_name: a.generic_name || null, strength: a.strength || null, form: a.form || 'tablet',
-            dose_amount: a.dose_amount || null, with_food: a.with_food || 'any', notes: a.notes || null, times: r.times, time_anchors: r.anchors,
-            start_date: now.date, end_date: a.duration_days ? addDays(now.date, a.duration_days - 1) : null,
+            dose_amount: a.dose_amount || null, with_food: a.with_food || 'any', notes: a.notes || null,
+            ...(a.interval_hours ? { schedule_type: 'interval' as const, interval_hours: a.interval_hours, total_doses: a.total_doses || null, times: [], time_anchors: [] } : { times: r.times, time_anchors: r.anchors }),
+            start_date: now.date, end_date: a.duration_days && !a.interval_hours ? addDays(now.date, a.duration_days - 1) : null,
           });
           break;
         }
@@ -155,6 +156,12 @@ export function Assistant() {
     const times = (t?: string[]) => (t || []).map(formatTime).join('، ');
     switch (a.type) {
       case 'add_medication': {
+        if (a.interval_hours) return { title: `إضافة دواء: ${a.name}${a.strength ? ' ' + a.strength : ''}`, lines: [
+          `${intervalLabel(a.interval_hours)} من آخر جرعة تأخذها`,
+          a.total_doses ? `عدد الجرعات: ${a.total_doses}` : 'مستمر',
+          a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',
+          'بعد الحفظ اضغط «أخذت أول جرعة» في صفحة اليوم عند أخذها',
+        ].filter(Boolean) };
         return { title: `إضافة دواء: ${a.name}${a.strength ? ' ' + a.strength : ''}`, lines: [
           `التذكير: ${timesText(a)}`,
           a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',

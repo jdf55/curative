@@ -6,6 +6,7 @@ import { useData } from '../state/data';
 import { addDays, dosesForDate, indexLogs, logKey, periodOf, streak, minutesBetween, separationConflicts } from '../../shared/schedule';
 import { ANCHOR_LABEL, FOOD_LABEL, PERIOD_LABEL, gapLabel, countAr, formatDateLong, formatTime, greeting } from '../lib/labels';
 import { Empty, MedThumb, ProgressRing, Spinner, useToast } from '../components/ui';
+import { IntervalDoses } from '../components/IntervalDoses';
 import type { Medication } from '../lib/types';
 
 const PERIOD_ICON = { morning: Sun, noon: SunMedium, evening: Sunset, night: Moon };
@@ -84,7 +85,7 @@ export function Today() {
           <section className="card hero row" aria-label="ملخص اليوم" style={{ gap: 18 }}>
             <ProgressRing done={takenCount} total={doses.length} />
             <div className="grow stack" style={{ gap: 6 }}>
-              {doses.length === 0 ? <h2>لا توجد جرعات {day === 'today' ? 'اليوم' : 'أمس'}</h2>
+              {doses.length === 0 ? <h2>{active.some((m) => m.schedule_type === 'interval') ? 'أدويتك بفاصل ساعات في الأسفل' : `لا توجد جرعات ${day === 'today' ? 'اليوم' : 'أمس'}`}</h2>
                 : takenCount === doses.length ? <h2>أحسنت، أخذت كل جرعات {day === 'today' ? 'اليوم' : 'أمس'} 🎉</h2>
                 : next ? <><span className="small" style={{ opacity: .85 }}>الجرعة القادمة</span><h2>{next.med.name}</h2><span className="small"><Clock size={16} style={{ verticalAlign: '-3px' }} /> {formatTime(next.time)}</span></>
                 : <h2>باقي {countAr(doses.length - takenCount, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')} لم تُسجَّل</h2>}
@@ -151,6 +152,7 @@ export function Today() {
               </section>
             );
           })}
+          <div className="mt-lg"><IntervalDoses /></div>
         </>
       )}
     </main>

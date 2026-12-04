@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Pill, Search, PauseCircle } from 'lucide-react';
 import { useData } from '../state/data';
 import { Empty, MedThumb } from '../components/ui';
-import { countAr, daysSummary, formatDateShort, timesSummary } from '../lib/labels';
+import { countAr, daysSummary, formatDateShort, intervalLabel, timesSummary } from '../lib/labels';
 
 export function Meds() {
   const { meds, ready, now } = useData();
@@ -39,8 +39,8 @@ export function Meds() {
                 <MedThumb med={m} />
                 <div className="grow">
                   <h3>{m.name} {m.strength && <span className="muted small">{m.strength}</span>}</h3>
-                  <p className="muted small">{timesSummary(m.times)}</p>
-                  <p className="muted tiny">{daysSummary(m.days_of_week)}{m.end_date ? ` · حتى ${formatDateShort(m.end_date)}` : ' · مستمر'}</p>
+                  <p className="muted small">{m.schedule_type === 'interval' ? `${intervalLabel(m.interval_hours || 24)} من آخر جرعة${m.total_doses ? ` · ${countAr(m.total_doses, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')}` : ''}` : timesSummary(m.times)}</p>
+                  <p className="muted tiny">{m.schedule_type === 'interval' ? (m.total_doses ? 'ينتهي بعد آخر جرعة' : 'مستمر') : <>{daysSummary(m.days_of_week)}{m.end_date ? ` · حتى ${formatDateShort(m.end_date)}` : ' · مستمر'}</>}</p>
                 </div>
               </Link>
             ))}

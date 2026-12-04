@@ -93,3 +93,26 @@ describe('separation rules', () => {
     expect(suggestSeparatedTime('23:30', '23:00', 120)).toBe('21:00');
   });
 });
+
+import { intervalStatus } from './schedule';
+
+describe('interval schedules', () => {
+  const med = { id: 'az', active: true, schedule_type: 'interval', interval_hours: 24, total_doses: 4, first_dose_at: null };
+  it('waits for the first dose when not planned', () => {
+    expect(intervalStatus(med, [])).toMatchObject({ taken: 0, remaining: 4, started: false, nextDue: null });
+  });
+  it('schedules the next dose from the time actually taken', () => {
+    const s = intervalStatus(med, [{ medication_id: 'az', status: 'taken', logged_at: '2026-12-04T18:40:00Z' }]);
+    expect(s.nextDue?.toISOString()).toBe('2026-12-05T18:40:00.000Z');
+    expect(s.remaining).toBe(3);
+  });
+  it('follows a late dose and stops when finished', () => {
+    const logs = ['2026-12-01T18:00:00Z', '2026-12-02T18:00:00Z', '2026-12-03T21:30:00Z'].map((t) => ({ medication_id: 'az', status: 'taken', logged_at: t }));
+    expect(intervalStatus(med, logs).nextDue?.toISOString()).toBe('2026-12-04T21:30:00.000Z');
+    const all = [...logs, { medication_id: 'az', status: 'taken', logged_at: '2026-12-04T21:35:00Z' }];
+    expect(intervalStatus(med, all)).toMatchObject({ done: true, remaining: 0, nextDue: null });
+  });
+  it('uses a planned first dose time', () => {
+    expect(intervalStatus({ ...med, first_dose_at: '2026-12-05T06:00:00Z' }, []).nextDue?.toISOString()).toBe('2026-12-05T06:00:00.000Z');
+  });
+});

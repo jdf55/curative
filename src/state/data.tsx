@@ -18,7 +18,7 @@ interface DataCtx {
   saveMed: (input: Partial<MedInput>, id?: string) => Promise<Medication>;
   setActive: (id: string, active: boolean) => Promise<void>;
   deleteMed: (id: string) => Promise<void>;
-  logDose: (medId: string, date: string, time: string, status: 'taken' | 'skipped') => Promise<void>;
+  logDose: (medId: string, date: string, time: string, status: 'taken' | 'skipped', loggedAt?: string) => Promise<void>;
   undoDose: (medId: string, date: string, time: string) => Promise<void>;
   photoUrl: (path: string | null) => Promise<string | null>;
   uploadPhoto: (blob: Blob) => Promise<string>;
@@ -101,8 +101,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setLogs((ls) => ls.filter((l) => l.medication_id !== id));
   }, [meds]);
 
-  const logDose = useCallback(async (medId: string, date: string, time: string, status: 'taken' | 'skipped') => {
-    const temp: DoseLog = { id: `tmp-${medId}-${date}-${time}`, medication_id: medId, scheduled_date: date, scheduled_time: time, status, logged_at: new Date().toISOString() };
+  const logDose = useCallback(async (medId: string, date: string, time: string, status: 'taken' | 'skipped', loggedAt?: string) => {
+    const temp: DoseLog = { id: `tmp-${medId}-${date}-${time}`, medication_id: medId, scheduled_date: date, scheduled_time: time, status, logged_at: loggedAt || new Date().toISOString() };
     const prev = logs;
     setLogs((ls) => [...ls.filter((l) => !(l.medication_id === medId && l.scheduled_date === date && l.scheduled_time === time)), temp]);
     const { data, error: e } = await supabase.from('dose_logs')

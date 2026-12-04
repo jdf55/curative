@@ -20,6 +20,21 @@ export const ANCHOR_LABEL: Record<string, string> = {
 };
 
 export const GAP_OPTIONS = [30, 60, 120, 240];
+export const INTERVAL_OPTIONS = [6, 8, 12, 24, 48, 72, 168];
+export function intervalLabel(h: number) {
+  if (h === 168) return 'كل أسبوع';
+  if (h % 24 === 0 && h > 24) return `كل ${h / 24} أيام`;
+  if (h === 24) return 'كل 24 ساعة';
+  return `كل ${h} ساعات`;
+}
+/** "اليوم 9:40 م" / "غدًا 9:40 م" / "الأحد 9:40 م" */
+export function relativeDue(date: string, time: string, today: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
+  const day = diff === 0 ? 'اليوم' : diff === 1 ? 'غدًا' : diff === -1 ? 'أمس' : DAY_LONG[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${day} ${formatTime(time)}`;
+}
 export function gapLabel(min: number) {
   if (min < 60) return `${min} دقيقة`;
   const h = min / 60;
