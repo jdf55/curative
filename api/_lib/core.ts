@@ -1,4 +1,12 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+/** Minimal request/response types for Vercel Node functions (the runtime adds these helpers). */
+export type VercelRequest = IncomingMessage & { body?: unknown; query: Record<string, string | string[]> };
+export type VercelResponse = ServerResponse & {
+  status: (code: number) => VercelResponse;
+  json: (body: unknown) => VercelResponse;
+  send: (body: unknown) => VercelResponse;
+};
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
