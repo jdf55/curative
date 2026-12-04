@@ -61,8 +61,8 @@ export default handler(async (req) => {
       { type: 'text', text: 'استخرج معلومات الدواء من هذه الصورة.' },
     ],
     schema,
-    thinking: 'low',
-    timeoutMs: 40000,
+    thinking: 'minimal',
+    budgetMs: 45000,
   });
   // normalise
   const meds = (Array.isArray(out.meds) ? out.meds : []).slice(0, 8).map((m) => ({

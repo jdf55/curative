@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, PHOTO_BUCKET } from '../lib/supabase';
 import type { DoseLog, MedInput, Medication } from '../lib/types';
-import { addDays, localParts } from '../../shared/schedule';
+import { addDays, localParts, skipBefore } from '../../shared/schedule';
 import { useAuth } from './auth';
 
 interface DataCtx {
@@ -50,7 +50,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('dose_logs').select('id,medication_id,scheduled_date,scheduled_time,status,logged_at').gte('scheduled_date', from),
     ]);
     if (m.error || l.error) { setError('load_failed'); setReady(true); return; }
-    setMeds(m.data as Medication[]);
+    setMeds((m.data as Medication[]).map((x) => ({ ...x, skip_before: skipBefore(x.created_at, tz) })));
     setLogs(l.data as DoseLog[]);
     setError(null);
     setReady(true);
@@ -71,14 +71,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (id) {
       const { data, error: e } = await supabase.from('medications').update(input).eq('id', id).select('*').single();
       if (e) throw e;
-      setMeds((ms) => ms.map((m) => (m.id === id ? (data as Medication) : m)));
+      setMeds((ms) => ms.map((m) => (m.id === id ? { ...(data as Medication), skip_before: skipBefore((data as Medication).created_at, tz) } : m)));
       return data as Medication;
     }
     const { data, error: e } = await supabase.from('medications').insert(input).select('*').single();
     if (e) throw e;
-    setMeds((ms) => [...ms, data as Medication]);
+    setMeds((ms) => [...ms, { ...(data as Medication), skip_before: skipBefore((data as Medication).created_at, tz) }]);
     return data as Medication;
-  }, []);
+  }, [tz]);
 
   const setActive = useCallback(async (id: string, active: boolean) => {
     await saveMed({ active }, id);

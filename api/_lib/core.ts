@@ -53,7 +53,7 @@ export function allowMethod(req: VercelRequest, method: string) {
 export function checkOrigin(req: VercelRequest) {
   const origin = req.headers.origin;
   if (!origin) return; // non-browser clients still need a valid bearer token
-  const allowed = (process.env.ALLOWED_ORIGINS || 'https://mydawai.vercel.app,https://curative-chi.vercel.app,http://localhost:5173')
+  const allowed = (process.env.ALLOWED_ORIGINS || 'https://mydawai.vercel.app,https://curative-chi.vercel.app')
     .split(',').map((s) => s.trim());
   const host = req.headers.host ? `https://${req.headers.host}` : '';
   if (!allowed.includes(origin) && origin !== host) throw new HttpError(403, 'bad_origin');

@@ -12,7 +12,8 @@ export default handler(async (req) => {
   for (let i = 0; i < 20; i++) {
     const { data: files } = await db.storage.from('med-photos').list(user.id, { limit: 100 });
     if (!files?.length) break;
-    await db.storage.from('med-photos').remove(files.map((f) => `${user.id}/${f.name}`));
+    const { error: rmErr } = await db.storage.from('med-photos').remove(files.map((f) => `${user.id}/${f.name}`));
+    if (rmErr) throw new HttpError(500, 'photo_delete_failed');
     if (files.length < 100) break;
   }
   const { error } = await db.auth.admin.deleteUser(user.id);

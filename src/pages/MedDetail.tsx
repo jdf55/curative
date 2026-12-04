@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays, Clock, Pause, Pencil, Play, Trash2, Utensils,
 import { useData } from '../state/data';
 import { ConfirmSheet, MedThumb, useToast } from '../components/ui';
 import { adherence, addDays } from '../../shared/schedule';
-import { daysSummary, FOOD_LABEL, FORM_LABEL, formatTime, timesSummary } from '../lib/labels';
+import { daysSummary, FOOD_LABEL, FORM_LABEL, formatDateShort, formatTime, timesSummary } from '../lib/labels';
 import { speak } from '../lib/speech';
 
 export function MedDetail() {
@@ -72,7 +72,7 @@ export function MedDetail() {
           <Row icon={Clock} label="الأوقات" value={med.times.map(formatTime).join('، ') || '—'} />
           {med.dose_amount && <Row icon={FlaskConical} label="الجرعة" value={med.dose_amount} />}
           <Row icon={Utensils} label="مع الأكل" value={FOOD_LABEL[med.with_food]} />
-          <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${med.start_date}${med.end_date ? ` إلى ${med.end_date}` : ' · مستمر'}`} />
+          <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${formatDateShort(med.start_date)}${med.end_date ? ` إلى ${formatDateShort(med.end_date)}` : ' · مستمر'}`} />
           {med.notes && <Row icon={StickyNote} label="ملاحظات" value={med.notes} />}
         </div>
 

@@ -15,7 +15,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string, action?: Toast['action']) => {
     window.clearTimeout(timer.current);
     setToast({ id: Date.now(), text, action });
-    timer.current = window.setTimeout(() => setToast(null), action ? 6000 : 3200);
+    timer.current = window.setTimeout(() => setToast(null), action ? 10000 : 3500);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
@@ -41,18 +41,31 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, textarea, select, a')?.focus(), 30);
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
+    const sel = 'button:not([disabled]), input, textarea, select, a[href]';
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !ref.current) return;
+      const els = [...ref.current.querySelectorAll<HTMLElement>(sel)];
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', trap);
+    setTimeout(() => {
+      const els = [...(ref.current?.querySelectorAll<HTMLElement>(sel) || [])].filter((el) => !el.classList.contains('sheet-close'));
+      (els[0] || ref.current)?.focus();
+    }, 30);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('keydown', trap); document.body.style.overflow = ''; prev?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} aria-labelledby={labelledBy} ref={ref}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={labelledBy || (title ? 'sheet-title' : undefined)} ref={ref} tabIndex={-1}>
         <div className="sheet-handle" />
         {title && (
           <div className="row-between" style={{ marginBottom: 14 }}>
-            <h2>{title}</h2>
-            <button className="icon-btn plain" onClick={onClose} aria-label="إغلاق"><X /></button>
+            <h2 id="sheet-title">{title}</h2>
+            <button className="icon-btn plain sheet-close" onClick={onClose} aria-label="إغلاق"><X /></button>
           </div>
         )}
         {children}
@@ -61,17 +74,17 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
   );
 }
 
-export function ConfirmSheet({ open, title, body, confirmLabel, danger, onConfirm, onClose, busy }: {
-  open: boolean; title: string; body: ReactNode; confirmLabel: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void;
+export function ConfirmSheet({ open, title, body, confirmLabel, danger, onConfirm, onClose, busy, disabled, cancelLabel = 'إلغاء' }: {
+  open: boolean; title: string; body: ReactNode; confirmLabel: string; danger?: boolean; busy?: boolean; disabled?: boolean; cancelLabel?: string; onConfirm: () => void; onClose: () => void;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="stack">
         <div className="muted">{body}</div>
-        <button className={`btn btn-block ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
+        <button className={`btn btn-block ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy || disabled}>
           {busy ? <span className="spinner sm" /> : confirmLabel}
         </button>
-        <button className="btn btn-block btn-ghost" onClick={onClose}>تراجع</button>
+        <button className="btn btn-block btn-secondary" onClick={onClose}>{cancelLabel}</button>
       </div>
     </Sheet>
   );

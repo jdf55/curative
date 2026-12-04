@@ -9,7 +9,7 @@ import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { clearLegacy, readLegacy } from '../lib/legacy';
 
-const SCALES = [{ v: 0, label: 'عادي' }, { v: 1, label: 'كبير' }, { v: 2, label: 'أكبر' }, { v: 3, label: 'كبير جدًا' }];
+const SCALES = [{ v: 0, label: 'صغير' }, { v: 1, label: 'عادي' }, { v: 2, label: 'كبير' }, { v: 3, label: 'كبير جدًا' }];
 
 export function Settings() {
   const { profile, session, updateProfile, signOut, avatarUrl } = useAuth();
@@ -27,8 +27,16 @@ export function Settings() {
     try { await updateProfile(p); toast(msg); } catch { toast('تعذر الحفظ'); }
   };
 
-  const exportData = () => {
-    const data = { exported_at: new Date().toISOString(), profile, medications: meds, dose_logs: logs };
+  const exportData = async () => {
+    // full history, not just what the app keeps loaded
+    const all: unknown[] = [];
+    for (let from = 0; from < 100_000; from += 1000) {
+      const { data: page, error } = await supabase.from('dose_logs').select('medication_id,scheduled_date,scheduled_time,status,logged_at').order('scheduled_date').range(from, from + 999);
+      if (error) { toast('تعذر تجهيز النسخة'); return; }
+      all.push(...(page || []));
+      if (!page || page.length < 1000) break;
+    }
+    const data = { exported_at: new Date().toISOString(), profile, medications: meds.map(({ skip_before: _s, ...m }) => m), dose_logs: all.length ? all : logs };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -90,6 +98,9 @@ export function Settings() {
               <button key={v} className="chip" aria-pressed={profile.followup_minutes === v} onClick={() => save({ followup_minutes: v as number })}>{l}</button>
             ))}
           </div>
+          <hr className="sep" />
+          <div className="row-between"><div><h3>إخفاء اسم الدواء في الإشعار</h3><p className="muted small">يظهر «حان وقت دوائك» فقط على شاشة القفل</p></div>
+            <Switch label="إخفاء اسم الدواء في الإشعار" checked={!!profile.private_notifications} onChange={(v) => save({ private_notifications: v })} /></div>
           <p className="tiny muted">المنطقة الزمنية: <span dir="ltr">{profile.timezone}</span>
             {Intl.DateTimeFormat().resolvedOptions().timeZone !== profile.timezone && (
               <button className="btn btn-ghost btn-sm" onClick={() => save({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}>استخدم منطقة هذا الجهاز</button>
@@ -127,7 +138,7 @@ export function Settings() {
         </div>
       </Sheet>
 
-      <ConfirmSheet open={delOpen} onClose={() => setDelOpen(false)} title="حذف الحساب نهائيًا" danger busy={busy || delText.trim() !== 'حذف'} confirmLabel="احذف حسابي الآن" onConfirm={deleteAccount}
+      <ConfirmSheet open={delOpen} onClose={() => setDelOpen(false)} title="حذف الحساب نهائيًا" danger busy={busy} disabled={delText.trim() !== 'حذف'} confirmLabel="احذف حسابي الآن" onConfirm={deleteAccount}
         body={<div className="stack"><p>سيُحذف حسابك وكل أدويتك وسجل جرعاتك وصورك <b>نهائيًا</b>، ولا يمكن استرجاعها. ننصحك بتنزيل نسخة من بياناتك أولًا.</p>
           <label className="field"><span>للتأكيد اكتب كلمة: <b>حذف</b></span><input className="input" value={delText} onChange={(e) => setDelText(e.target.value)} /></label></div>} />
     </main>

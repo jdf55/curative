@@ -30,13 +30,13 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
         {errors.name && <span className="error-text" id="name-err">{errors.name}</span>}
       </div>
 
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="field grow">
-          <label htmlFor="strength">التركيز</label>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="strength">قوة الدواء (مثل 500 ملغ)</label>
           <input id="strength" className="input" value={f.strength} onChange={(e) => set({ strength: e.target.value })} maxLength={40} placeholder="500 ملغ" />
         </div>
-        <div className="field grow">
-          <label htmlFor="dose">الجرعة</label>
+        <div className="field">
+          <label htmlFor="dose">الجرعة (مثل حبة واحدة)</label>
           <input id="dose" className="input" value={f.dose_amount} onChange={(e) => set({ dose_amount: e.target.value })} maxLength={60} placeholder="حبة واحدة" />
         </div>
       </div>
@@ -50,7 +50,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
         </div>
       </div>
 
-      <div className="field">
+      <div className="field" id="times-field">
         <span className="label">كم مرة في اليوم؟</span>
         <div className="chips">
           {[1, 2, 3, 4].map((n) => (
@@ -72,7 +72,7 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
         {errors.times && <span className="error-text">{errors.times}</span>}
       </div>
 
-      <div className="field">
+      <div className="field" id="days-field">
         <span className="label">الأيام</span>
         <div className="chips">
           <button type="button" className="chip" aria-pressed={f.everyDay} onClick={() => set({ everyDay: true })}>كل يوم</button>
@@ -94,14 +94,14 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
           <button type="button" className="chip" aria-pressed={f.ongoing} onClick={() => set({ ongoing: true })}>مستمر</button>
           <button type="button" className="chip" aria-pressed={!f.ongoing} onClick={() => set({ ongoing: false, duration: f.duration || '7' })}>عدد أيام محدد</button>
         </div>
-        <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div className="field-row">
           {!f.ongoing && (
-            <div className="field grow">
+            <div className="field">
               <label htmlFor="dur">عدد الأيام</label>
               <input id="dur" className={`input${errors.duration ? ' invalid' : ''}`} inputMode="numeric" value={f.duration} onChange={(e) => set({ duration: e.target.value.replace(/[^\d٠-٩]/g, '').slice(0, 3) })} />
             </div>
           )}
-          <div className="field grow">
+          <div className="field">
             <label htmlFor="start">يبدأ من</label>
             <input id="start" type="date" className="input" value={f.start_date} onChange={(e) => set({ start_date: e.target.value })} />
           </div>

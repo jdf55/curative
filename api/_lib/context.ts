@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, adherence, dosesForDate, indexLogs, localParts, logKey, periodOf, streak, type SchedLog } from '../../shared/schedule.js';
+import { addDays, adherence, dosesForDate, indexLogs, localParts, logKey, periodOf, skipBefore, streak, type SchedLog } from '../../shared/schedule.js';
 
 export interface MedRow {
   id: string; name: string; generic_name: string | null; strength: string | null; form: string;
   dose_amount: string | null; with_food: string; times: string[]; days_of_week: number[] | null;
   start_date: string; end_date: string | null; active: boolean; notes: string | null;
+  created_at?: string; skip_before?: string | null;
 }
 
 /** Loads the signed-in user's data through RLS (client acts as the user). */
@@ -14,13 +15,13 @@ export async function loadUserContext(db: SupabaseClient, days = 28) {
   const now = localParts(tz);
   const from = addDays(now.date, -(days - 1));
   const [{ data: meds }, { data: logs }] = await Promise.all([
-    db.from('medications').select('id,name,generic_name,strength,form,dose_amount,with_food,times,days_of_week,start_date,end_date,active,notes').order('created_at'),
+    db.from('medications').select('id,name,generic_name,strength,form,dose_amount,with_food,times,days_of_week,start_date,end_date,active,notes,created_at').order('created_at'),
     db.from('dose_logs').select('medication_id,scheduled_date,scheduled_time,status').gte('scheduled_date', from).lte('scheduled_date', now.date),
   ]);
   return {
     name: (profile?.display_name || '').split(' ')[0] || '',
     tz, now, from,
-    meds: (meds || []) as MedRow[],
+    meds: ((meds || []) as MedRow[]).map((m) => ({ ...m, skip_before: skipBefore(m.created_at, tz) })),
     logs: (logs || []) as SchedLog[],
   };
 }

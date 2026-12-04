@@ -8,7 +8,7 @@ import { Spinner, useToast } from '../components/ui';
 import { clearLegacy, readLegacy } from '../lib/legacy';
 
 const SCALES = [
-  { v: 0, label: 'عادي' }, { v: 1, label: 'كبير' }, { v: 2, label: 'أكبر' }, { v: 3, label: 'كبير جدًا' },
+  { v: 0, label: 'صغير' }, { v: 1, label: 'عادي' }, { v: 2, label: 'كبير' }, { v: 3, label: 'كبير جدًا' },
 ];
 
 export function Onboarding() {
@@ -18,7 +18,7 @@ export function Onboarding() {
   const toast = useToast();
   const [step, setStep] = useState(0);
   const [name, setName] = useState((profile?.display_name || '').split(' ')[0] || '');
-  const [aiOk, setAiOk] = useState(true);
+  const [aiOk, setAiOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const legacy = useMemo(() => readLegacy(now.date), [now.date]);
   const [importOld, setImportOld] = useState(true);
@@ -43,8 +43,9 @@ export function Onboarding() {
   return (
     <main className="page no-nav">
       <div className="row-between" style={{ marginBottom: 24 }}>
-        <div className="step-dots" aria-label={`الخطوة ${step + 1} من ${steps}`}>
-          {Array.from({ length: steps }, (_, i) => <i key={i} className={i === step ? 'on' : ''} />)}
+        <div className="row" style={{ gap: 10 }}>
+          <div className="step-dots" aria-hidden>{Array.from({ length: steps }, (_, i) => <i key={i} className={i === step ? 'on' : ''} />)}</div>
+          <span className="small muted">الخطوة {step + 1} من {steps}</span>
         </div>
         {step > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>رجوع</button>}
       </div>
@@ -88,7 +89,7 @@ export function Onboarding() {
           <h1>التذكيرات</h1>
           <p className="muted">أهم ميزة في دوائي: تنبيه في وقت كل جرعة حتى لو كان التطبيق مقفلًا.</p>
           <NotifySetup />
-          <button className="btn btn-secondary btn-block" onClick={() => setStep(3)}>التالي <ArrowLeft /></button>
+          <button className="btn btn-secondary btn-block" onClick={() => setStep(3)}>التالي (أو لاحقًا) <ArrowLeft /></button>
         </div>
       )}
 
@@ -113,6 +114,7 @@ export function Onboarding() {
             </label>
           )}
           <button className="btn btn-primary btn-block" onClick={finish} disabled={busy}>{busy ? <Spinner small /> : 'ابدأ استخدام دوائي'}</button>
+          <p className="tiny muted center">بالمتابعة أنت توافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
         </div>
       )}
     </main>

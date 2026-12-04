@@ -7,6 +7,8 @@ export interface SchedMed {
   days_of_week: number[] | null; // 0 = Sunday … 6 = Saturday
   start_date: string; // YYYY-MM-DD
   end_date: string | null;
+  /** local "YYYY-MM-DD HH:MM" when the medication was added; earlier doses are not expected */
+  skip_before?: string | null;
 }
 
 export interface SchedLog {
@@ -62,7 +64,10 @@ export function dosesForDate<M extends SchedMed>(meds: M[], date: string) {
   const out: { med: M; time: string }[] = [];
   for (const med of meds) {
     if (!isMedOnDate(med, date)) continue;
-    for (const time of [...new Set(med.times)].filter((t) => TIME_RE.test(t))) out.push({ med, time });
+    for (const time of [...new Set(med.times)].filter((t) => TIME_RE.test(t))) {
+      if (med.skip_before && `${date} ${time}` < med.skip_before) continue;
+      out.push({ med, time });
+    }
   }
   return out.sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -75,6 +80,15 @@ export function indexLogs<L extends SchedLog>(logs: L[]) {
   const map = new Map<string, L>();
   for (const l of logs) map.set(logKey(l.medication_id, l.scheduled_date, l.scheduled_time), l);
   return map;
+}
+
+/** Local "YYYY-MM-DD HH:MM" of an ISO timestamp, used for skip_before. */
+export function skipBefore(createdAtIso: string | null | undefined, tz: string): string | null {
+  if (!createdAtIso) return null;
+  const d = new Date(createdAtIso);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = localParts(tz, d);
+  return `${p.date} ${p.time}`;
 }
 
 /** Minutes between two HH:MM strings (b - a). */

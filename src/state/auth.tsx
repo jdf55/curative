@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { disablePush } from '../lib/push';
 import type { Profile } from '../lib/types';
 
 interface AuthCtx {
@@ -86,6 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // don't leave health data or this device's reminders behind on a shared phone
+    try { await disablePush(); } catch { /* ignore */ }
+    try { sessionStorage.clear(); } catch { /* ignore */ }
     await supabase.auth.signOut();
     setProfile(null);
     window.location.assign('/');
@@ -96,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next = { ...profile, ...patch };
     setProfile(next);
     applyPrefs(next);
-    const allowed = ['display_name', 'text_scale', 'high_contrast', 'theme', 'timezone', 'followup_minutes', 'onboarded', 'ai_consent_at'] as const;
+    const allowed = ['display_name', 'text_scale', 'high_contrast', 'theme', 'timezone', 'followup_minutes', 'onboarded', 'ai_consent_at', 'private_notifications'] as const;
     const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => (allowed as readonly string[]).includes(k)));
     const { error } = await supabase.from('profiles').update(clean).eq('id', profile.id);
     if (error) { setProfile(profile); applyPrefs(profile); throw error; }

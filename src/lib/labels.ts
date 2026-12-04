@@ -39,6 +39,21 @@ export function formatDateLong(date: string): string {
   return hijri ? `${greg} · ${hijri}` : greg;
 }
 
+/** Arabic number agreement: countAr(1,'دواء','دواءين','أدوية','دواءً') → «دواء واحد». */
+export function countAr(n: number, one: string, two: string, few: string, many: string) {
+  if (n === 1) return `${one} واحد${one.endsWith('ة') ? 'ة' : ''}`;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+
+/** 2026-12-10 → «10 ديسمبر» */
+export function formatDateShort(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  if (!y) return date;
+  return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}
+
 export function greeting(hour: number) {
   if (hour < 5) return 'مساء الخير';
   if (hour < 12) return 'صباح الخير';

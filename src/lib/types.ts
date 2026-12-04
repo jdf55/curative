@@ -21,9 +21,10 @@ export interface Medication {
   active: boolean;
   created_at: string;
   updated_at: string;
+  skip_before?: string | null;
 }
 
-export type MedInput = Omit<Medication, 'id' | 'user_id' | 'created_at' | 'updated_at'>;
+export type MedInput = Omit<Medication, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'skip_before'>;
 
 export interface DoseLog {
   id: string;
@@ -44,6 +45,7 @@ export interface Profile {
   followup_minutes: number;
   onboarded: boolean;
   ai_consent_at: string | null;
+  private_notifications: boolean;
 }
 
 /** A medication suggestion coming from the AI (photo scan or assistant). */

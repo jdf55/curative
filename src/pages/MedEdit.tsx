@@ -4,11 +4,11 @@ import { ArrowRight, Camera, ImagePlus, Keyboard, RefreshCw, Sparkles, CircleAle
 import { useData } from '../state/data';
 import { useAuth } from '../state/auth';
 import { MedFormFields, type FormState } from '../components/MedFormFields';
-import { Spinner, useToast } from '../components/ui';
+import { ConfirmSheet, Spinner, useToast } from '../components/ui';
 import { AiConsent } from '../components/AiConsent';
 import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
-import { errorText, FORM_LABEL, presetTimes, timesSummary } from '../lib/labels';
+import { countAr, errorText, FORM_LABEL, presetTimes, timesSummary } from '../lib/labels';
 import type { MedDraft, MedInput } from '../lib/types';
 import { addDays, TIME_RE } from '../../shared/schedule';
 import { supabase, PHOTO_BUCKET } from '../lib/supabase';
@@ -32,7 +32,9 @@ export function MedEdit() {
     everyDay: true, days: [], ongoing: true, duration: '', start_date: now.date, with_food: 'any', color: 'green', notes: '',
   };
   const [f, setF] = useState<FormState>(blank);
-  const [mode, setMode] = useState<'choose' | 'scanning' | 'pick' | 'form'>(id ? 'form' : params.get('scan') ? 'choose' : 'choose');
+  const [mode, setMode] = useState<'choose' | 'scanning' | 'pick' | 'form'>(id || params.get('manual') ? 'form' : 'choose');
+  const [dirty, setDirty] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(true);
@@ -55,7 +57,7 @@ export function MedEdit() {
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
-  const set = (p: Partial<FormState>) => setF((s) => ({ ...s, ...p }));
+  const set = (p: Partial<FormState>) => { setDirty(true); setF((s) => ({ ...s, ...p })); };
 
   const fromDraft = (d: MedDraft): FormState => ({
     ...blank,
@@ -131,7 +133,14 @@ export function MedEdit() {
   const save = async () => {
     const e = validate(f);
     setErrors(e);
-    if (Object.keys(e).length) { toast('راجع الحقول المظللة'); return; }
+    if (Object.keys(e).length) {
+      toast('في معلومة ناقصة، صحّحها في الحقل المظلل بالأحمر');
+      const first = Object.keys(e)[0];
+      const el = document.getElementById(first === 'name' ? 'name' : first === 'duration' ? 'dur' : first === 'times' ? 'times-field' : 'days-field');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el instanceof HTMLInputElement) setTimeout(() => el.focus(), 300);
+      return;
+    }
     setBusy(true);
     try {
       const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : undefined;
@@ -151,7 +160,7 @@ export function MedEdit() {
     try {
       const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : null;
       for (const i of picked) await saveMed(toInput(fromDraft(scan.meds[i]), path));
-      toast(`أضفنا ${picked.length} أدوية ✓ راجع أوقاتها من «أدويتي»`);
+      toast(`أضفنا ${countAr(picked.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} ✓ راجع أوقاتها من «أدويتي»`);
       nav('/meds', { replace: true });
     } catch {
       toast('تعذر حفظ بعض الأدوية. حاول مرة أخرى.');
@@ -164,7 +173,7 @@ export function MedEdit() {
   return (
     <main className="page no-nav">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => (mode === 'form' && !existing && scan ? setMode('choose') : nav(-1))} aria-label="رجوع"><ArrowRight /></button>
+        <button className="icon-btn" onClick={() => (mode === 'form' && dirty ? setLeaveOpen(true) : mode === 'form' && !existing && scan ? setMode('choose') : nav(-1))} aria-label="رجوع"><ArrowRight /></button>
         <h1 style={{ fontSize: '1.3rem' }}>{existing ? 'تعديل الدواء' : 'إضافة دواء'}</h1>
         <span style={{ width: 48 }} />
       </header>
@@ -202,7 +211,7 @@ export function MedEdit() {
 
       {mode === 'pick' && scan && (
         <div className="stack-lg">
-          <div className="notice ok"><Check aria-hidden /><p>وجدنا {scan.meds.length} أدوية في الصورة. اختر ما تريد إضافته:</p></div>
+          <div className="notice ok"><Check aria-hidden /><p>وجدنا {countAr(scan.meds.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} في الصورة. اختر ما تريد إضافته:</p></div>
           <div className="list">
             {scan.meds.map((m, i) => (
               <label key={i} className="list-item">
@@ -217,7 +226,7 @@ export function MedEdit() {
           </div>
           {scan.note_ar && <p className="muted small">{scan.note_ar}</p>}
           <label className="row"><input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} style={{ width: 24, height: 24, accentColor: 'var(--primary)' }} />احفظ الصورة مع الأدوية</label>
-          <button className="btn btn-primary btn-block" disabled={!picked.length || busy} onClick={saveMany}>{busy ? <Spinner small /> : `أضف ${picked.length} أدوية`}</button>
+          <button className="btn btn-primary btn-block" disabled={!picked.length || busy} onClick={saveMany}>{busy ? <Spinner small /> : `أضف ${countAr(picked.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')}`}</button>
         </div>
       )}
 
@@ -227,7 +236,7 @@ export function MedEdit() {
             <div className="notice"><Sparkles aria-hidden />
               <div className="grow">
                 <p>عبّأنا البيانات من الصورة. <b>راجعها جيدًا</b> وصحّح أي خطأ قبل الحفظ.</p>
-                {scan.meds[0]?.confidence === 'low' && <p className="mt"><b>الثقة منخفضة:</b> الصورة غير واضحة تمامًا.</p>}
+                {scan.meds[0]?.confidence === 'low' && <p className="mt"><b>انتبه:</b> الصورة مو واضحة تمامًا، راجع الاسم والقوة بعناية.</p>}
               </div>
             </div>
           )}
@@ -245,6 +254,8 @@ export function MedEdit() {
           <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? <Spinner small /> : existing ? 'حفظ التعديلات' : 'حفظ الدواء'}</button>
         </div>
       )}
+      <ConfirmSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} title="تخرج بدون حفظ؟" danger confirmLabel="اخرج بدون حفظ" cancelLabel="ارجع للتعديل"
+        onConfirm={() => { setLeaveOpen(false); nav(-1); }} body="التغييرات التي كتبتها لن تُحفظ." />
     </main>
   );
 }

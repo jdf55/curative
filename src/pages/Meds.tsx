@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Pill, Search, PauseCircle } from 'lucide-react';
 import { useData } from '../state/data';
 import { Empty, MedThumb } from '../components/ui';
-import { daysSummary, timesSummary } from '../lib/labels';
+import { countAr, daysSummary, formatDateShort, timesSummary } from '../lib/labels';
 
 export function Meds() {
   const { meds, ready, now } = useData();
@@ -15,9 +15,9 @@ export function Meds() {
   const other = filtered.filter((m) => !isCurrent(m));
 
   return (
-    <main className="page">
+    <main className="page" style={{ paddingBottom: 'calc(var(--nav-h) + 110px + var(--safe-b))' }}>
       <header className="topbar">
-        <div className="title"><span className="eyebrow">{meds.filter(isCurrent).length} أدوية حالية</span><h1>أدويتي</h1></div>
+        <div className="title"><span className="eyebrow">لديك {countAr(meds.filter(isCurrent).length, 'دواء', 'دواءان', 'أدوية', 'دواءً')} حاليًا</span><h1>أدويتي</h1></div>
       </header>
 
       {ready && meds.length > 4 && (
@@ -40,7 +40,7 @@ export function Meds() {
                 <div className="grow">
                   <h3>{m.name} {m.strength && <span className="muted small">{m.strength}</span>}</h3>
                   <p className="muted small">{timesSummary(m.times)}</p>
-                  <p className="muted tiny">{daysSummary(m.days_of_week)}{m.end_date ? ` · حتى ${m.end_date}` : ' · مستمر'}</p>
+                  <p className="muted tiny">{daysSummary(m.days_of_week)}{m.end_date ? ` · حتى ${formatDateShort(m.end_date)}` : ' · مستمر'}</p>
                 </div>
               </Link>
             ))}
@@ -48,9 +48,9 @@ export function Meds() {
               <>
                 <h2 className="section-title">موقوفة أو منتهية</h2>
                 {other.map((m) => (
-                  <Link key={m.id} to={`/meds/${m.id}`} className="card card-link flat row" style={{ gap: 14, opacity: .75 }}>
+                  <Link key={m.id} to={`/meds/${m.id}`} className="card card-link flat row" style={{ gap: 14 }}>
                     <MedThumb med={m} />
-                    <div className="grow"><h3>{m.name}</h3><p className="muted small row" style={{ gap: 4 }}><PauseCircle size={16} />{m.active ? 'انتهت المدة' : 'موقوف مؤقتًا'}</p></div>
+                    <div className="grow"><h3>{m.name}</h3><span className="badge warn mt"><PauseCircle aria-hidden />{m.active ? 'انتهت المدة' : 'موقوف مؤقتًا'}</span></div>
                   </Link>
                 ))}
               </>

@@ -41,7 +41,7 @@ export function Landing() {
             الدخول بحساب Google
           </button>
           <p className="tiny center" style={{ marginTop: 12, opacity: .85 }}>
-            <Lock size={14} style={{ verticalAlign: '-2px' }} /> بالدخول أنت توافق على <Link to="/terms" style={{ color: '#fff' }}>الشروط</Link> و<Link to="/privacy" style={{ color: '#fff' }}>سياسة الخصوصية</Link>
+            <Lock size={14} style={{ verticalAlign: '-2px' }} /> بالدخول أنت توافق على <Link className="tap" to="/terms" style={{ color: '#fff' }}>الشروط</Link> و<Link className="tap" to="/privacy" style={{ color: '#fff' }}>سياسة الخصوصية</Link>
           </p>
         </div>
       </header>

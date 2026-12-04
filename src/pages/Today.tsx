@@ -4,7 +4,7 @@ import { Check, CheckCircle2, Clock, Flame, Moon, Plus, Sun, SunMedium, Sunset, 
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { addDays, dosesForDate, indexLogs, logKey, periodOf, streak, minutesBetween } from '../../shared/schedule';
-import { FOOD_LABEL, PERIOD_LABEL, formatDateLong, formatTime, greeting } from '../lib/labels';
+import { FOOD_LABEL, PERIOD_LABEL, countAr, formatDateLong, formatTime, greeting } from '../lib/labels';
 import { Empty, MedThumb, ProgressRing, Spinner, useToast } from '../components/ui';
 import type { Medication } from '../lib/types';
 
@@ -61,7 +61,7 @@ export function Today() {
         <Empty icon={<Plus />} title="ابدأ بإضافة أول دواء" text="صوّر علبة الدواء أو الوصفة، أو أضفه يدويًا، أو اطلب من المساعد.">
           <div className="stack">
             <button className="btn btn-primary btn-block" onClick={() => nav('/meds/new?scan=1')}><Camera />صوّر العلبة أو الوصفة</button>
-            <button className="btn btn-secondary btn-block" onClick={() => nav('/meds/new')}><Plus />أضف يدويًا</button>
+            <button className="btn btn-secondary btn-block" onClick={() => nav('/meds/new?manual=1')}><Plus />أضف يدويًا</button>
             <button className="btn btn-soft btn-block" onClick={() => nav('/assistant')}><Bot />اطلب من المساعد</button>
           </div>
         </Empty>
@@ -73,14 +73,14 @@ export function Today() {
               {doses.length === 0 ? <h2>لا توجد جرعات {day === 'today' ? 'اليوم' : 'أمس'}</h2>
                 : takenCount === doses.length ? <h2>أحسنت! أخذت كل جرعات {day === 'today' ? 'اليوم' : 'أمس'} 🎉</h2>
                 : next ? <><span className="small" style={{ opacity: .85 }}>الجرعة القادمة</span><h2>{next.med.name}</h2><span className="small"><Clock size={16} style={{ verticalAlign: '-3px' }} /> {formatTime(next.time)}</span></>
-                : <h2>باقي {doses.length - takenCount} جرعات لم تُسجل</h2>}
-              {st > 0 && <span className="badge" style={{ background: 'rgba(200,255,0,.18)', color: 'inherit', alignSelf: 'flex-start' }}><Flame aria-hidden /> {st} {st === 1 ? 'يوم' : 'أيام'} التزام متواصل</span>}
+                : <h2>باقي {countAr(doses.length - takenCount, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')} لم تُسجل</h2>}
+              {st > 0 && <span className="badge" style={{ background: 'rgba(200,255,0,.18)', color: 'inherit', alignSelf: 'flex-start' }}><Flame aria-hidden /> التزام متواصل: {countAr(st, 'يوم', 'يومان', 'أيام', 'يومًا')}</span>}
             </div>
           </section>
 
-          <div className="chips mt" role="tablist" aria-label="اختيار اليوم">
-            <button role="tab" aria-selected={day === 'today'} className={`chip${day === 'today' ? ' on' : ''}`} onClick={() => setDay('today')}>اليوم</button>
-            <button role="tab" aria-selected={day === 'yesterday'} className={`chip${day === 'yesterday' ? ' on' : ''}`} onClick={() => setDay('yesterday')}>أمس</button>
+          <div className="chips mt" role="group" aria-label="اختيار اليوم">
+            <button aria-pressed={day === 'today'} className="chip" onClick={() => setDay('today')}>اليوم</button>
+            <button aria-pressed={day === 'yesterday'} className="chip" onClick={() => setDay('yesterday')}>أمس</button>
           </div>
 
           {groups.map(({ key, items }) => {
@@ -97,7 +97,7 @@ export function Today() {
                       <Link to={`/meds/${med.id}`} aria-label={`تفاصيل ${med.name}`}><MedThumb med={med} /></Link>
                       <div className="grow">
                         <div className="row" style={{ gap: 8 }}>
-                          <span className="dose-time kbd-num">{formatTime(time)}</span>
+                          <span className="dose-time">{formatTime(time)}</span>
                           {overdue && <span className="badge warn">متأخرة</span>}
                         </div>
                         <div className="dose-name">{med.name}{med.strength ? <span className="muted small"> {med.strength}</span> : null}</div>

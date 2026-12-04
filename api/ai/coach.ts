@@ -45,7 +45,7 @@ export default handler(async (req) => {
 ${SAFETY}`,
     parts: [{ type: 'text', text: `الأدوية: ${JSON.stringify(meds)}\nالإحصاءات (آخر 28 يومًا): ${JSON.stringify({ overall: st.overall, last7: st.last7, streak: st.streak, byMed: st.byMed, byPeriod: st.byPeriod, byDow: st.byDow, missedRecent: st.missedRecent })}` }],
     schema,
-    thinking: 'low',
+    thinking: 'minimal',
   });
   const ids = new Map(ctx.meds.map((m) => [m.id, m]));
   const re = /^([01]\d|2[0-3]):[0-5]\d$/;

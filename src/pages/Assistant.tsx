@@ -5,7 +5,7 @@ import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
-import { errorText, FOOD_LABEL, formatTime, presetTimes } from '../lib/labels';
+import { errorText, FOOD_LABEL, formatDateShort, formatTime, presetTimes } from '../lib/labels';
 import { speak, speechInputSupported, startDictation, stopSpeaking } from '../lib/speech';
 import { AiConsent } from '../components/AiConsent';
 import { useToast } from '../components/ui';
@@ -20,11 +20,11 @@ interface Action {
 }
 interface Msg { role: 'user' | 'assistant'; text: string; actions?: Action[]; suggestions?: string[]; error?: boolean }
 
-const STORE = 'dawai_chat';
 const STARTERS = ['وش أدويتي اليوم؟', 'بديت دواء جديد', 'هل في تداخل بين أدويتي؟', 'كيف التزامي هذا الأسبوع؟'];
 
 export function Assistant() {
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
+  const STORE = `dawai_chat:${session?.user.id || 'anon'}`;
   const { meds, saveMed, setActive, logDose, now } = useData();
   const nav = useNavigate();
   const toast = useToast();
@@ -75,9 +75,9 @@ export function Assistant() {
         const actions: Action[] = res.meds.map((d) => ({
           ...d, type: 'add_medication', state: 'pending',
           times: d.times?.length ? d.times : presetTimes(1),
-          summary_ar: `إضافة ${d.name}${d.strength ? ' ' + d.strength : ''} — ${(d.times?.length ? d.times : presetTimes(1)).map(formatTime).join('، ')}${d.duration_days ? ` لمدة ${d.duration_days} أيام` : ''}`,
+          summary_ar: '',
         }));
-        setMsgs((m) => [...m, { role: 'assistant', text: `قرأت الصورة ولقيت ${actions.length === 1 ? 'دواءً واحدًا' : `${actions.length} أدوية`}. راجع التفاصيل واضغط «تأكيد» لإضافته. ${res.note_ar || ''}`.trim(), actions }]);
+        setMsgs((m) => [...m, { role: 'assistant', text: `قرأت الصورة ولقيت ${actions.length === 1 ? 'دواءً واحدًا' : actions.length === 2 ? 'دواءين' : `${actions.length} أدوية`}. راجع التفاصيل واضغط «تأكيد» للإضافة. ${res.note_ar || ''}`.trim(), actions }]);
       }
     } catch (e) {
       setMsgs((m) => [...m, { role: 'assistant', text: errorText(e instanceof ApiError ? e.code : ''), error: true }]);
@@ -139,7 +139,38 @@ export function Assistant() {
     );
   };
 
-  const medName = (id?: string) => meds.find((m) => m.id === id)?.name || '';
+  /** What will actually happen, built from the action's real fields (never from the model's own summary). */
+  const describe = (a: Action): { title: string; lines: string[] } => {
+    const med = meds.find((m) => m.id === a.med_id);
+    const times = (t?: string[]) => (t || []).map(formatTime).join('، ');
+    switch (a.type) {
+      case 'add_medication': {
+        const t = a.times?.length ? a.times : presetTimes(1);
+        return { title: `إضافة دواء: ${a.name}${a.strength ? ' ' + a.strength : ''}`, lines: [
+          `التذكير: ${times(t)}`,
+          a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',
+          a.with_food && a.with_food !== 'any' ? FOOD_LABEL[a.with_food] : '',
+          a.duration_days ? `المدة: ${a.duration_days} أيام (حتى ${formatDateShort(addDays(now.date, a.duration_days - 1))})` : 'المدة: مستمر',
+        ].filter(Boolean) };
+      }
+      case 'update_medication': {
+        const lines: string[] = [];
+        if (a.times?.length) lines.push(`الأوقات: ${times(med?.times)} ← ${times(a.times)}`);
+        if (a.dose_amount) lines.push(`الجرعة: ${med?.dose_amount || '—'} ← ${a.dose_amount}`);
+        if (a.strength) lines.push(`القوة: ${med?.strength || '—'} ← ${a.strength}`);
+        if (a.with_food) lines.push(`مع الأكل: ${med ? FOOD_LABEL[med.with_food] : '—'} ← ${FOOD_LABEL[a.with_food]}`);
+        if (a.name) lines.push(`الاسم: ${med?.name} ← ${a.name}`);
+        if (a.duration_days) lines.push(`ينتهي التذكير في ${formatDateShort(addDays(now.date, a.duration_days - 1))}`);
+        if (a.notes) lines.push(`ملاحظة: ${a.notes}`);
+        return { title: `تعديل ${med?.name || 'الدواء'}`, lines: lines.length ? lines : ['لا يوجد تغيير واضح'] };
+      }
+      case 'pause_medication': return { title: `إيقاف تذكير ${med?.name || ''} مؤقتًا`, lines: ['تقدر ترجعه في أي وقت من صفحة الدواء'] };
+      case 'log_dose': return { title: `تسجيل جرعة ${med?.name || ''}`, lines: [`موعد ${a.time ? formatTime(a.time) : ''} ${a.date && a.date !== now.date ? `بتاريخ ${formatDateShort(a.date)}` : 'اليوم'}`, a.status === 'skipped' ? 'الحالة: تخطيتها' : 'الحالة: أخذتها'] };
+      case 'check_interactions': return { title: 'فحص التداخل بين أدويتك', lines: [] };
+      case 'analyze_adherence': return { title: 'تحليل التزامك بالأدوية', lines: [] };
+      case 'scan_photo': return { title: 'تصوير علبة دواء أو وصفة', lines: [] };
+    }
+  };
 
   return (
     <main className="page" style={{ paddingBottom: 'calc(var(--nav-h) + 130px + var(--safe-b))' }}>
@@ -174,11 +205,10 @@ export function Assistant() {
             </div>
             {m.actions?.map((a, ai) => (
               <div key={ai} className={`action-card${a.state === 'done' ? ' done' : a.state === 'cancelled' ? ' cancelled' : ''}`}>
-                <p style={{ fontWeight: 600 }}>{a.summary_ar}</p>
-                {a.type === 'add_medication' && (
-                  <p className="small muted mt">{[a.dose_amount, a.with_food && a.with_food !== 'any' ? FOOD_LABEL[a.with_food] : '', a.times?.map(formatTime).join('، ')].filter(Boolean).join(' · ')}</p>
-                )}
-                {(a.type === 'update_medication' || a.type === 'pause_medication' || a.type === 'log_dose') && <p className="small muted mt">الدواء: {medName(a.med_id)}</p>}
+                {(() => { const d = describe(a); return (<>
+                  <p style={{ fontWeight: 700 }}>{d.title}</p>
+                  {d.lines.length > 0 && <ul className="small" style={{ margin: '6px 0 0', paddingInlineStart: 20 }}>{d.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+                </>); })()}
                 {a.state === 'done' ? <p className="row mt" style={{ color: 'var(--ok)', fontWeight: 700 }}><Check />تم التنفيذ</p>
                   : a.state === 'cancelled' ? <p className="muted small mt">أُلغي</p>
                   : (

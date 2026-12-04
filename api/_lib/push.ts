@@ -12,21 +12,23 @@ function setup() {
 
 export interface Sub { id: string; endpoint: string; p256dh: string; auth: string }
 
-/** Sends to every subscription; removes dead ones (404/410). Returns number delivered. */
+const ALLOWED = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com)\//;
+
+/** Sends to every subscription in parallel with a hard timeout; removes dead ones (404/410). */
 export async function sendToSubs(subs: Sub[], payload: Record<string, unknown>, ttl = 3600) {
   setup();
-  let ok = 0;
   const dead: string[] = [];
-  await Promise.all(subs.map(async (s) => {
+  const results = await Promise.allSettled(subs.filter((s) => ALLOWED.test(s.endpoint)).map(async (s) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: ttl, urgency: 'high' });
-      ok++;
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: ttl, urgency: 'high', timeout: 5000 });
+      return true;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) dead.push(s.id);
-      else console.error('[push] send failed', code);
+      else console.error('[push] send failed', code ?? (e as Error).message);
+      return false;
     }
   }));
   if (dead.length) await admin().from('push_subscriptions').delete().in('id', dead);
-  return ok;
+  return results.filter((r) => r.status === 'fulfilled' && r.value).length;
 }
