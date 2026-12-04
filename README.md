@@ -6,6 +6,7 @@ Live: **https://mydawai.vercel.app**
 ## What it does
 - **Reminders that work with the app closed**: Web Push sent at each dose time, plus an optional second reminder. You can tap «أخذته» on the notification itself.
 - **Photo reading**: photograph a box or prescription, and the AI fills in the name, strength, dose, times and duration. The user reviews everything before saving.
+- **Telegram reminders** (optional, [@MyDawaiBot](https://t.me/MyDawaiBot)): link the account from Settings with a one-time code. Reminders arrive with «أخذته» and «تخطي» buttons that log the dose. Send `/stop` to unlink.
 - **Agentic assistant**: Arabic chat or voice. It proposes actions (add, reschedule, pause, log a dose, check interactions), and each one is shown as a card the user must confirm.
 - **Interaction check**: based on official FDA label text (openFDA), with severity levels, food notes and a clear safety disclaimer.
 - **Adherence coach**: patterns by time of day and weekday, plus practical tips. It can suggest reminder-time changes, which the user applies with one tap.
@@ -43,6 +44,7 @@ npm run build
 
 Environment variables (set in Vercel → Production):
 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `VITE_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `QUICKLOG_SECRET`.
+Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`. The webhook points at `/api/telegram/webhook` with that secret, set once via `setWebhook`.
 Optional: `AI_DAILY_LIMIT` (default 60 AI calls per user per day), `OPENFDA_API_KEY`, `GEMINI_CHAIN_FAST`, `GEMINI_CHAIN_SMART`, `ALLOWED_ORIGINS`.
 
 ## Deploy
