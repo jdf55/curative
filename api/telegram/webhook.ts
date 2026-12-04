@@ -1,6 +1,7 @@
 import { admin, handler, HttpError } from '../_lib/core.js';
 import { safeEqual } from '../_lib/tokens.js';
-import { escapeHtml, tg, unpackDose } from '../_lib/telegram.js';
+import { escapeHtml, tg, unpackAll, unpackDose } from '../_lib/telegram.js';
+import { dosesForDate, skipBefore, type SchedMed } from '../../shared/schedule.js';
 
 interface Update {
   message?: { chat: { id: number; type: string }; from?: { username?: string }; text?: string };
@@ -23,7 +24,26 @@ export default handler(async (req) => {
     const cq = u.callback_query;
     const chatId = cq.message?.chat.id;
     const d = unpackDose(cq.data || '');
+    const all = unpackAll(cq.data || '');
     const { data: link } = chatId ? await db.from('telegram_links').select('user_id').eq('chat_id', chatId).maybeSingle() : { data: null };
+    if (all && link) {
+      // every medicine of this user scheduled at that moment
+      const [{ data: prof }, { data: meds }] = await Promise.all([
+        db.from('profiles').select('timezone').eq('id', link.user_id).maybeSingle(),
+        db.from('medications').select('id,active,times,days_of_week,start_date,end_date,created_at').eq('user_id', link.user_id).eq('active', true),
+      ]);
+      const tz = prof?.timezone || 'Asia/Riyadh';
+      const due = dosesForDate(((meds || []) as (SchedMed & { created_at: string })[]).map((m) => ({ ...m, skip_before: skipBefore(m.created_at, tz) })), all.date).filter((x) => x.time === all.time);
+      if (due.length) {
+        const at = new Date().toISOString();
+        await db.from('dose_logs').upsert(due.map((x) => ({ user_id: link.user_id, medication_id: x.med.id, scheduled_date: all.date, scheduled_time: all.time, status: 'taken', logged_at: at })), { onConflict: 'medication_id,scheduled_date,scheduled_time' });
+      }
+      await tg('answerCallbackQuery', { callback_query_id: cq.id, text: due.length ? `سجّلنا ${due.length} جرعات ✓` : 'لا توجد جرعات لهذا الموعد.' });
+      if (cq.message && due.length) {
+        await tg('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: 'HTML', text: `${escapeHtml(cq.message.text || '')}\n\n✅ <b>أخذتها كلها</b>` });
+      }
+      return { ok: true };
+    }
     if (!d || !link) {
       await tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'هذا الزر غير صالح أو الحساب غير مربوط.', show_alert: true });
       return { ok: true };

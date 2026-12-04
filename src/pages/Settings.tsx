@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Download, FileText, LogOut, Moon, ShieldCheck, Sparkles, Trash2, Type, User, Clock, Upload, Contrast } from 'lucide-react';
+import { Sun, Bell, Download, FileText, LogOut, Moon, ShieldCheck, Sparkles, Trash2, Type, User, Clock, Upload, Contrast } from 'lucide-react';
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { NotifySetup } from '../components/NotifySetup';
 import { TelegramLink } from '../components/TelegramLink';
+import { RoutineCard } from '../components/RoutineCard';
 import { ConfirmSheet, Sheet, Switch, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -88,6 +89,9 @@ export function Settings() {
             ))}
           </div>
         </section>
+
+        <h2 className="section-title"><Sun size={18} style={{ verticalAlign: '-3px' }} /> روتيني اليومي</h2>
+        <section className="card"><RoutineCard /></section>
 
         <h2 className="section-title"><Bell size={18} style={{ verticalAlign: '-3px' }} /> التذكيرات</h2>
         <section className="card stack">

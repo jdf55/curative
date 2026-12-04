@@ -1,14 +1,15 @@
 import { admin, handler, HttpError } from '../_lib/core.js';
 import { sendToSubs, type Sub } from '../_lib/push.js';
 import { safeEqual, signQuick } from '../_lib/tokens.js';
-import { escapeHtml, packDose, tg } from '../_lib/telegram.js';
+import { escapeHtml, packAll, packDose, tg } from '../_lib/telegram.js';
 import { addDays, dosesForDate, indexLogs, localParts, logKey, minutesBetween, skipBefore, type SchedLog, type SchedMed } from '../../shared/schedule.js';
 
 const WINDOW = 4; // minutes of tolerance; the job runs every minute
+const ANCHOR: Record<string, string> = { wake: 'عند الاستيقاظ', before_breakfast: 'قبل الفطور', after_breakfast: 'بعد الفطور', before_lunch: 'قبل الغداء', after_lunch: 'بعد الغداء', before_dinner: 'قبل العشاء', after_dinner: 'بعد العشاء', bedtime: 'قبل النوم' };
 const FOOD: Record<string, string> = { before: 'قبل الأكل', after: 'بعد الأكل', with: 'مع الأكل', empty: 'على معدة فارغة', any: '' };
 
 interface Target extends SchedMed {
-  user_id: string; name: string; dose_amount: string | null; with_food: string; created_at: string;
+  user_id: string; name: string; strength: string | null; time_anchors: string[]; dose_amount: string | null; with_food: string; created_at: string;
   timezone: string; followup_minutes: number; private_notifications: boolean;
 }
 
@@ -59,6 +60,8 @@ export default handler(async (req) => {
       ...dosesForDate(userMeds, now.date).map((d) => ({ ...d, date: now.date, delta: minutesBetween(d.time, now.time) })),
       ...dosesForDate(userMeds, yesterday).map((d) => ({ ...d, date: yesterday, delta: minutesBetween(d.time, now.time) + 1440 })),
     ];
+    // group doses due at the same moment into ONE reminder ("حان وقت أدويتك: A + B")
+    const groups = new Map<string, { date: string; time: string; kind: 'due' | 'followup'; meds: Target[] }>();
     for (const c of candidates) {
       if (idx.has(logKey(c.med.id, c.date, c.time))) continue;
       const follow = p.followup_minutes || 0;
@@ -66,31 +69,47 @@ export default handler(async (req) => {
       if (c.delta >= 0 && c.delta <= WINDOW) kind = 'due';
       else if (follow > 0 && c.delta >= follow && c.delta <= follow + WINDOW) kind = 'followup';
       if (!kind) continue;
-      const k = kind;
+      const key = `${c.date}|${c.time}|${kind}`;
+      const g = groups.get(key) || { date: c.date, time: c.time, kind, meds: [] };
+      g.meds.push(c.med);
+      groups.set(key, g);
+    }
+    for (const g of groups.values()) {
       jobs.push((async () => {
-        // dedupe: only the first insert wins, so a dose is never notified twice
+        // dedupe per medicine: only the first insert wins, so a dose is never notified twice
         const { data: ins } = await db.from('reminder_sends')
-          .upsert({ medication_id: c.med.id, scheduled_date: c.date, scheduled_time: c.time, kind: k }, { onConflict: 'medication_id,scheduled_date,scheduled_time,kind', ignoreDuplicates: true })
+          .upsert(g.meds.map((m) => ({ medication_id: m.id, scheduled_date: g.date, scheduled_time: g.time, kind: g.kind })), { onConflict: 'medication_id,scheduled_date,scheduled_time,kind', ignoreDuplicates: true })
           .select('medication_id');
-        if (!ins?.length) return 0;
-        const hide = c.med.private_notifications;
-        const name = hide ? 'دوائك' : c.med.name;
-        const dose = hide ? '' : [c.med.dose_amount, FOOD[c.med.with_food] || ''].filter(Boolean).join(' · ');
-        const quick = signQuick({ u: userId, m: c.med.id, d: c.date, t: c.time, exp: Date.now() + 2 * 3600_000 });
-        const title = k === 'due' ? `حان وقت ${name} 💊` : `تذكير: لم تسجّل ${name} بعد`;
-        const bodyText = [dose, `موعد الساعة ${c.time}`].filter(Boolean).join(' — ');
+        const fresh = new Set((ins || []).map((r) => r.medication_id as string));
+        const list = g.meds.filter((m) => fresh.has(m.id));
+        if (!list.length) return 0;
+        const hide = list[0].private_notifications;
+        const anchorOf = (m: Target) => m.time_anchors?.[m.times.indexOf(g.time)] || '';
+        const anchor = anchorOf(list[0]) ? ANCHOR[anchorOf(list[0])] : '';
+        const line = (m: Target) => [m.name + (m.strength ? ` ${m.strength}` : ''), m.dose_amount, FOOD[m.with_food] || ''].filter(Boolean).join(' · ');
+        let title: string, bodyText: string;
+        if (list.length === 1) {
+          const name = hide ? 'دوائك' : list[0].name;
+          title = g.kind === 'due' ? `حان وقت ${name} 💊` : `تذكير: لم تسجّل ${name} بعد`;
+          bodyText = [hide ? '' : [list[0].dose_amount, FOOD[list[0].with_food] || ''].filter(Boolean).join(' · '), anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ');
+        } else {
+          title = g.kind === 'due' ? `حان وقت أدويتك (${list.length}) 💊` : `تذكير: لم تسجّل ${list.length} أدوية بعد`;
+          bodyText = hide ? [anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ') : `${list.map(line).join('\n')}\n${[anchor, `موعد الساعة ${g.time}`].filter(Boolean).join(' — ')}`;
+        }
+        const quick = signQuick({ u: userId, m: list[0].id, ms: list.map((m) => m.id), d: g.date, t: g.time, exp: Date.now() + 2 * 3600_000 });
         let n = 0;
         const subsForUser = byUser.get(userId) || [];
-        if (subsForUser.length) n += await sendToSubs(subsForUser, { title, body: bodyText, tag: `${c.med.id}|${c.date}|${c.time}`, url: '/today', quick });
+        if (subsForUser.length) n += await sendToSubs(subsForUser, { title, body: bodyText, tag: `${userId}|${g.date}|${g.time}`, url: '/today', quick, quickLabel: list.length > 1 ? '✓ أخذتها كلها' : '✓ أخذته' });
         const chat = chatOf.get(userId);
         if (chat) {
+          const rows = list.length === 1
+            ? [[{ text: '✓ أخذته', callback_data: packDose('t', list[0].id, g.date, g.time) }, { text: 'تخطي', callback_data: packDose('s', list[0].id, g.date, g.time) }]]
+            : [[{ text: `✓ أخذتها كلها (${list.length})`, callback_data: packAll(g.date, g.time) }],
+               ...list.slice(0, 6).map((m) => [{ text: `✓ ${hide ? 'دواء' : m.name.slice(0, 20)} فقط`, callback_data: packDose('t', m.id, g.date, g.time) }])];
           const r = await tg('sendMessage', {
             chat_id: chat, parse_mode: 'HTML',
             text: `<b>${escapeHtml(title)}</b>\n${escapeHtml(bodyText)}`,
-            reply_markup: { inline_keyboard: [[
-              { text: '✓ أخذته', callback_data: packDose('t', c.med.id, c.date, c.time) },
-              { text: 'تخطي', callback_data: packDose('s', c.med.id, c.date, c.time) },
-            ], [{ text: 'فتح دوائي', url: 'https://mydawai.vercel.app/today' }]] },
+            reply_markup: { inline_keyboard: [...rows, [{ text: 'فتح دوائي', url: 'https://mydawai.vercel.app/today' }]] },
           });
           if (r.ok) n++;
           else if (r.error_code === 403) await db.from('telegram_links').delete().eq('chat_id', chat); // user blocked the bot

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /** Signed, expiring token embedded in a push notification so "I took it" works from the lock screen. */
-export interface QuickPayload { u: string; m: string; d: string; t: string; exp: number }
+export interface QuickPayload { u: string; m: string; ms?: string[]; d: string; t: string; exp: number }
 
 function secret() {
   const s = process.env.QUICKLOG_SECRET;
@@ -16,7 +16,7 @@ export function signQuick(p: QuickPayload): string {
 }
 
 export function verifyQuick(token: string): QuickPayload | null {
-  if (typeof token !== 'string' || token.length > 600) return null;
+  if (typeof token !== 'string' || token.length > 2500) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
   const expect = createHmac('sha256', secret()).update(body).digest();

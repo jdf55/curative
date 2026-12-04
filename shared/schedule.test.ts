@@ -59,3 +59,37 @@ describe('streak', () => {
     expect(streak([med()], logs, '2026-12-04', '08:00')).toBe(1);
   });
 });
+
+import { anchorTime, normalizeTimes, reanchor, separationConflicts, suggestSeparatedTime } from './schedule';
+
+describe('routine anchors', () => {
+  it('computes anchor times from the routine', () => {
+    const r = { wake_time: '06:30', breakfast_time: '07:30', lunch_time: '13:00', dinner_time: '19:30', bed_time: '22:30' };
+    expect(anchorTime('before_breakfast', r)).toBe('07:00');
+    expect(anchorTime('after_dinner', r)).toBe('19:45');
+    expect(anchorTime('bedtime', r)).toBe('22:00');
+    expect(anchorTime('bedtime', { bed_time: '00:15' })).toBe('23:45');
+  });
+  it('re-anchors only tied times', () => {
+    expect(reanchor(['07:30', '12:00'], ['before_breakfast', ''], { breakfast_time: '09:00' })).toEqual(['08:30', '12:00']);
+    expect(reanchor(['12:00'], [''], { breakfast_time: '09:00' })).toBeNull();
+  });
+  it('keeps anchors aligned when sorting and de-duplicating', () => {
+    expect(normalizeTimes(['22:30', '07:00', '07:00'], ['bedtime', 'before_breakfast', ''])).toEqual({ times: ['07:00', '22:30'], anchors: ['before_breakfast', 'bedtime'] });
+  });
+});
+
+describe('separation rules', () => {
+  const iron = { id: 'iron', active: true, times: ['09:00'], days_of_week: null, start_date: '2026-12-01', end_date: null };
+  const calcium = { id: 'ca', active: true, times: ['10:00', '21:00'], days_of_week: null, start_date: '2026-12-01', end_date: null };
+  it('finds doses that are too close', () => {
+    const c = separationConflicts([iron, calcium], [{ med_a: 'iron', med_b: 'ca', min_minutes: 120 }], '2026-12-04');
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ timeA: '09:00', timeB: '10:00', gap: 60 });
+  });
+  it('suggests a time on the same side without crossing midnight', () => {
+    expect(suggestSeparatedTime('10:00', '09:00', 120)).toBe('11:00');
+    expect(suggestSeparatedTime('08:30', '09:00', 120)).toBe('07:00');
+    expect(suggestSeparatedTime('23:30', '23:00', 120)).toBe('21:00');
+  });
+});

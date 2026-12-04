@@ -37,6 +37,16 @@ export function unpackDose(data: string) {
   };
 }
 
+/** "Took them all" for a time slot: A|yyyymmdd|hhmm */
+export function packAll(date: string, time: string) {
+  return `A|${date.replace(/-/g, '')}|${time.replace(':', '')}`;
+}
+export function unpackAll(data: string) {
+  const m = /^A\|(\d{8})\|(\d{4})$/.exec(data || '');
+  if (!m) return null;
+  return { date: `${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6)}`, time: `${m[2].slice(0, 2)}:${m[2].slice(2)}` };
+}
+
 export function escapeHtml(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

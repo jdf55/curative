@@ -105,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next = { ...profile, ...patch };
     setProfile(next);
     applyPrefs(next);
-    const allowed = ['display_name', 'text_scale', 'high_contrast', 'theme', 'timezone', 'followup_minutes', 'onboarded', 'ai_consent_at', 'private_notifications'] as const;
+    const allowed = ['display_name', 'text_scale', 'high_contrast', 'theme', 'timezone', 'followup_minutes', 'onboarded', 'ai_consent_at', 'private_notifications', 'wake_time', 'breakfast_time', 'lunch_time', 'dinner_time', 'bed_time'] as const;
     const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => (allowed as readonly string[]).includes(k)));
     const { error } = await supabase.from('profiles').update(clean).eq('id', profile.id);
     if (error) { setProfile(profile); applyPrefs(profile); throw error; }

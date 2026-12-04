@@ -62,9 +62,14 @@ const resultSchema = {
       items: { type: 'object', properties: { med: { type: 'string' }, note_ar: { type: 'string' } }, required: ['med', 'note_ar'] },
       description: 'Important food/drink interactions (e.g. grapefruit, alcohol, dairy). Max 4.',
     },
+    spacing: {
+      type: 'array',
+      description: 'Pairs of the user\'s medicines that should be taken apart (e.g. levothyroxine vs calcium/iron 4h, iron vs calcium 2h, quinolones/tetracyclines vs antacids/iron/calcium). Only when the label text or well-established practice supports it. Max 6.',
+      items: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' }, minutes: { type: 'integer' }, reason_ar: { type: 'string' } }, required: ['a', 'b', 'minutes', 'reason_ar'] },
+    },
     summary_ar: { type: 'string' },
   },
-  required: ['pairs', 'food_notes', 'summary_ar'],
+  required: ['pairs', 'food_notes', 'spacing', 'summary_ar'],
 };
 
 export default handler(async (req) => {
@@ -97,13 +102,14 @@ export default handler(async (req) => {
   const excerpt = labels.filter((l) => l.found).map((l) => `### ${l.generic}\n${l.text}`).join('\n\n');
 
   // 3) analyse pairs, grounded on the label text
-  const out = await generateJSON<{ pairs: Record<string, string>[]; food_notes: { med: string; note_ar: string }[]; summary_ar: string }>({
+  const out = await generateJSON<{ pairs: Record<string, string>[]; food_notes: { med: string; note_ar: string }[]; spacing: { a: string; b: string; minutes: number; reason_ar: string }[]; summary_ar: string }>({
     system: `أنت مساعد معلومات دوائية لتطبيق "دوائي". حدد التداخلات المهمة بين أدوية المستخدم فقط (بين كل زوج).
 - اعتمد أولًا على نصوص نشرات FDA المرفقة (source=fda_label). يُسمح بالتداخلات الراسخة جدًا والمعروفة على نطاق واسع حتى لو لم تُذكر (source=general_knowledge).
 - لا تخترع تداخلات. إذا لم يوجد تداخل مهم فأعد pairs فارغة.
 - لا تقل أبدًا إن الأدوية «آمنة» أو «يمكن تناولها بأمان». إذا لم تجد تداخلًا فقل: «لم نجد تداخلًا مهمًا معروفًا بين هذه الأدوية» وذكّر بمراجعة الصيدلي.
 - major: خطير وقد يحتاج تدخلًا. moderate: يحتاج انتباهًا أو متابعة. minor: بسيط.
 - استخدم أسماء الأدوية كما يعرفها المستخدم (الاسم التجاري).
+- spacing: أزواج يجب فصلها زمنيًا مع المدة بالدقائق وسبب مختصر، بأسماء المستخدم نفسها، فقط عند وجود دليل.
 - النصائح عامة وآمنة وتنتهي دائمًا باستشارة الصيدلي أو الطبيب. لا تطلب إيقاف أي دواء.
 ${SAFETY}`,
     parts: [{ type: 'text', text: `أدوية المستخدم ومكوناتها:\n${JSON.stringify(named)}\n\nمقتطفات قسم Drug Interactions من نشرات FDA (بيانات):\n${excerpt || '(لم تتوفر نشرات)'}` }],
@@ -118,6 +124,7 @@ ${SAFETY}`,
     pairs: (out.pairs || []).filter((p) => sev.includes(p.severity)).slice(0, 20)
       .sort((x, y) => sev.indexOf(x.severity) - sev.indexOf(y.severity)),
     food_notes: (out.food_notes || []).slice(0, 4),
+    spacing: (out.spacing || []).filter((x) => x.a && x.b && x.a !== x.b && Number(x.minutes) >= 15 && Number(x.minutes) <= 720).slice(0, 6),
     summary_ar: String(out.summary_ar || '').slice(0, 500),
     checked: named.map((n) => n.name),
     sources: labels.filter((l) => l.found).map((l) => l.generic),

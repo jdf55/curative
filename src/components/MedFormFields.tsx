@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import type { MedColor, MedForm, WithFood } from '../lib/types';
-import { COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
+import { ANCHOR_LABEL, COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
+import { ANCHORS, anchorTime, type Anchor, type Routine } from '../../shared/schedule';
 import { FormIcon } from './ui';
 
 export interface FormState {
@@ -10,6 +11,7 @@ export interface FormState {
   form: MedForm;
   dose_amount: string;
   times: string[];
+  anchors: string[];
   everyDay: boolean;
   days: number[];
   ongoing: boolean;
@@ -20,8 +22,15 @@ export interface FormState {
   notes: string;
 }
 
-export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Partial<FormState>) => void; errors: Record<string, string> }) {
-  const setTime = (i: number, v: string) => set({ times: f.times.map((t, j) => (j === i ? v : t)) });
+export function MedFormFields({ f, set, errors, routine }: { f: FormState; set: (p: Partial<FormState>) => void; errors: Record<string, string>; routine?: Partial<Routine> }) {
+  const anchors = f.times.map((_, i) => f.anchors[i] || '');
+  // typing a clock time unties it from the routine
+  const setTime = (i: number, v: string) => set({ times: f.times.map((t, j) => (j === i ? v : t)), anchors: anchors.map((a, j) => (j === i ? '' : a)) });
+  const setAnchor = (i: number, a: string) => set({
+    anchors: anchors.map((x, j) => (j === i ? a : x)),
+    times: f.times.map((t, j) => (j === i && a ? anchorTime(a as Anchor, routine) || t : t)),
+  });
+  const addWith = (a: Anchor) => { const t = anchorTime(a, routine); if (t && f.times.length < 8) set({ times: [...f.times, t], anchors: [...anchors, a] }); };
   return (
     <div className="stack-lg">
       <div className="field">
@@ -54,21 +63,33 @@ export function MedFormFields({ f, set, errors }: { f: FormState; set: (p: Parti
         <span className="label">كم مرة في اليوم؟</span>
         <div className="chips">
           {[1, 2, 3, 4].map((n) => (
-            <button type="button" key={n} className="chip" aria-pressed={f.times.length === n} onClick={() => set({ times: presetTimes(n) })}>
+            <button type="button" key={n} className="chip" aria-pressed={f.times.length === n} onClick={() => set({ times: presetTimes(n), anchors: [] })}>
               {n === 1 ? 'مرة' : n === 2 ? 'مرتين' : `${n} مرات`}
             </button>
           ))}
         </div>
-        <span className="hint">أوقات التذكير (اضغط على الوقت لتغييره):</span>
+        <span className="hint">لكل وقت: اختر ساعة محددة، أو اربطه بروتينك (مثل «قبل النوم») فيتغير تلقائيًا إذا غيّرت روتينك من الإعدادات.</span>
         <div className="time-grid">
           {f.times.map((t, i) => (
-            <div className="time-item" key={i}>
+            <div className="time-item stack" style={{ gap: 6 }} key={i}>
               <input type="time" className="input" value={t} onChange={(e) => setTime(i, e.target.value)} aria-label={`وقت الجرعة ${i + 1}`} required />
-              {f.times.length > 1 && <button type="button" className="remove" onClick={() => set({ times: f.times.filter((_, j) => j !== i) })} aria-label={`حذف الوقت ${i + 1}`}><X /></button>}
+              <select className="select" value={anchors[i]} onChange={(e) => setAnchor(i, e.target.value)} aria-label={`ربط الجرعة ${i + 1} بالروتين`} style={{ minHeight: 48, padding: '8px 12px' }}>
+                <option value="">ساعة محددة</option>
+                {ANCHORS.map((a) => <option key={a} value={a}>{ANCHOR_LABEL[a]}</option>)}
+              </select>
+              {f.times.length > 1 && <button type="button" className="remove" onClick={() => set({ times: f.times.filter((_, j) => j !== i), anchors: anchors.filter((_, j) => j !== i) })} aria-label={`حذف الوقت ${i + 1}`}><X /></button>}
             </div>
           ))}
-          {f.times.length < 8 && <button type="button" className="btn btn-secondary" onClick={() => set({ times: [...f.times, '12:00'] })}><Plus />أضف وقتًا</button>}
+          {f.times.length < 8 && <button type="button" className="btn btn-secondary" onClick={() => set({ times: [...f.times, '12:00'], anchors: [...anchors, ''] })}><Plus />أضف وقتًا</button>}
         </div>
+        {f.times.length < 8 && (
+          <div className="chips">
+            <span className="hint" style={{ alignSelf: 'center' }}>إضافة سريعة:</span>
+            {(['before_breakfast', 'after_breakfast', 'bedtime'] as Anchor[]).map((a) => (
+              <button type="button" key={a} className="chip" onClick={() => addWith(a)}><Plus />{ANCHOR_LABEL[a]}</button>
+            ))}
+          </div>
+        )}
         {errors.times && <span className="error-text">{errors.times}</span>}
       </div>
 

@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Clock, Pause, Pencil, Play, Trash2, Utensils, StickyNote, Volume2, FlaskConical } from 'lucide-react';
 import { useData } from '../state/data';
 import { ConfirmSheet, MedThumb, useToast } from '../components/ui';
+import { SeparationCard } from '../components/SeparationCard';
 import { adherence, addDays } from '../../shared/schedule';
-import { daysSummary, FOOD_LABEL, FORM_LABEL, formatDateShort, formatTime, timesSummary } from '../lib/labels';
+import { ANCHOR_LABEL, daysSummary, FOOD_LABEL, FORM_LABEL, formatDateShort, formatTime, timesSummary } from '../lib/labels';
 import { speak } from '../lib/speech';
 
 export function MedDetail() {
@@ -69,7 +70,7 @@ export function MedDetail() {
         </div>
 
         <div className="list">
-          <Row icon={Clock} label="الأوقات" value={med.times.map(formatTime).join('، ') || '—'} />
+          <Row icon={Clock} label="الأوقات" value={med.times.map((t, i) => formatTime(t) + (med.time_anchors?.[i] ? ` (${ANCHOR_LABEL[med.time_anchors[i]]})` : '')).join('، ') || '—'} />
           {med.dose_amount && <Row icon={FlaskConical} label="الجرعة" value={med.dose_amount} />}
           <Row icon={Utensils} label="الأكل" value={FOOD_LABEL[med.with_food]} />
           <Row icon={CalendarDays} label="الأيام والمدة" value={`${daysSummary(med.days_of_week)} · من ${formatDateShort(med.start_date)}${med.end_date ? ` إلى ${formatDateShort(med.end_date)}` : ' · مستمر'}`} />
@@ -82,6 +83,8 @@ export function MedDetail() {
             <div className="stat"><b>{stats.d30.pct < 0 ? '—' : `${stats.d30.pct}%`}</b><span>آخر 30 يومًا</span></div>
           </section>
         )}
+
+        <SeparationCard med={med} />
 
         <div className="stack">
           <button className="btn btn-secondary btn-block" onClick={toggle} disabled={busy}>{med.active ? <><Pause />إيقاف التذكير مؤقتًا</> : <><Play />استئناف التذكير</>}</button>

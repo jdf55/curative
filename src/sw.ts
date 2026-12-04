@@ -13,7 +13,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 // SPA navigation fallback (offline-capable shell), never for API calls
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
 
-interface PushData { title?: string; body?: string; tag?: string; url?: string; quick?: string }
+interface PushData { title?: string; body?: string; tag?: string; url?: string; quick?: string; quickLabel?: string }
 
 self.addEventListener('push', (event) => {
   let data: PushData = {};
@@ -29,7 +29,7 @@ self.addEventListener('push', (event) => {
     lang: 'ar',
     dir: 'rtl',
     data: { url: data.url || '/today', quick: data.quick },
-    actions: data.quick ? [{ action: 'taken', title: '✓ أخذته' }, { action: 'open', title: 'فتح التطبيق' }] : [],
+    actions: data.quick ? [{ action: 'taken', title: data.quickLabel || '✓ أخذته' }, { action: 'open', title: 'فتح التطبيق' }] : [],
   };
   event.waitUntil(self.registration.showNotification(data.title || 'دوائي', opts));
 });

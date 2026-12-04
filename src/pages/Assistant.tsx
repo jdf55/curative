@@ -5,15 +5,16 @@ import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
-import { errorText, FOOD_LABEL, formatDateShort, formatTime, presetTimes } from '../lib/labels';
+import { ANCHOR_LABEL, errorText, FOOD_LABEL, formatDateShort, formatTime, gapLabel, presetTimes } from '../lib/labels';
 import { speak, speechInputSupported, startDictation, stopSpeaking } from '../lib/speech';
 import { AiConsent } from '../components/AiConsent';
 import { useToast } from '../components/ui';
 import type { MedForm, WithFood } from '../lib/types';
-import { addDays } from '../../shared/schedule';
+import { addDays, anchorTime, normalizeTimes, type Anchor } from '../../shared/schedule';
 
 interface Action {
-  type: 'add_medication' | 'update_medication' | 'pause_medication' | 'log_dose' | 'check_interactions' | 'scan_photo' | 'analyze_adherence';
+  type: 'add_medication' | 'update_medication' | 'pause_medication' | 'log_dose' | 'check_interactions' | 'scan_photo' | 'analyze_adherence' | 'add_separation';
+  time_anchors?: string[]; separate_from_med_id?: string; gap_minutes?: number;
   summary_ar: string; med_id?: string; name?: string; generic_name?: string; strength?: string; form?: MedForm; dose_amount?: string;
   times?: string[]; duration_days?: number; with_food?: WithFood; notes?: string; date?: string; time?: string; status?: 'taken' | 'skipped';
   state?: 'pending' | 'done' | 'cancelled' | 'running';
@@ -25,7 +26,7 @@ const STARTERS = ['وش أدويتي اليوم؟', 'بديت دواء جديد'
 export function Assistant() {
   const { profile, session } = useAuth();
   const STORE = `dawai_chat:${session?.user.id || 'anon'}`;
-  const { meds, saveMed, setActive, logDose, now } = useData();
+  const { meds, saveMed, setActive, logDose, now, addSeparation } = useData();
   const nav = useNavigate();
   const toast = useToast();
   const [msgs, setMsgs] = useState<Msg[]>(() => { try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch { return []; } });
@@ -95,17 +96,17 @@ export function Assistant() {
     try {
       switch (a.type) {
         case 'add_medication': {
-          const times = a.times?.length ? a.times : presetTimes(1);
+          const r = resolve(a);
           await saveMed({
             name: (a.name || '').slice(0, 80), generic_name: a.generic_name || null, strength: a.strength || null, form: a.form || 'tablet',
-            dose_amount: a.dose_amount || null, with_food: a.with_food || 'any', notes: a.notes || null, times: [...new Set(times)].sort(),
+            dose_amount: a.dose_amount || null, with_food: a.with_food || 'any', notes: a.notes || null, times: r.times, time_anchors: r.anchors,
             start_date: now.date, end_date: a.duration_days ? addDays(now.date, a.duration_days - 1) : null,
           });
           break;
         }
         case 'update_medication': {
           const patch: Record<string, unknown> = {};
-          if (a.times?.length) patch.times = [...new Set(a.times)].sort();
+          if (a.times?.length) { const r = resolve(a); patch.times = r.times; patch.time_anchors = r.anchors; }
           if (a.dose_amount) patch.dose_amount = a.dose_amount;
           if (a.strength) patch.strength = a.strength;
           if (a.with_food) patch.with_food = a.with_food;
@@ -117,6 +118,7 @@ export function Assistant() {
           break;
         }
         case 'pause_medication': await setActive(a.med_id!, false); break;
+        case 'add_separation': await addSeparation(a.med_id!, a.separate_from_med_id!, Number(a.gap_minutes) || 60); break;
         case 'log_dose': await logDose(a.med_id!, a.date || now.date, a.time!, a.status || 'taken'); break;
         case 'check_interactions': nav('/insights?check=1'); return;
         case 'analyze_adherence': nav('/insights?coach=1'); return;
@@ -139,15 +141,22 @@ export function Assistant() {
     );
   };
 
+  /** Times for an action, using the user's own routine for anchored ones («قبل النوم» → their bedtime). */
+  const resolve = (a: Action) => {
+    const raw = a.times?.length ? a.times : presetTimes(1);
+    const anchors = raw.map((_, i) => a.time_anchors?.[i] || '');
+    return normalizeTimes(raw.map((t, i) => (anchors[i] ? anchorTime(anchors[i] as Anchor, profile) || t : t)), anchors);
+  };
+  const timesText = (a: Action) => { const r = resolve(a); return r.times.map((t, i) => formatTime(t) + (r.anchors[i] ? ` (${ANCHOR_LABEL[r.anchors[i]]})` : '')).join('، '); };
+
   /** What will actually happen, built from the action's real fields (never from the model's own summary). */
   const describe = (a: Action): { title: string; lines: string[] } => {
     const med = meds.find((m) => m.id === a.med_id);
     const times = (t?: string[]) => (t || []).map(formatTime).join('، ');
     switch (a.type) {
       case 'add_medication': {
-        const t = a.times?.length ? a.times : presetTimes(1);
         return { title: `إضافة دواء: ${a.name}${a.strength ? ' ' + a.strength : ''}`, lines: [
-          `التذكير: ${times(t)}`,
+          `التذكير: ${timesText(a)}`,
           a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',
           a.with_food && a.with_food !== 'any' ? FOOD_LABEL[a.with_food] : '',
           a.generic_name ? `المادة الفعالة: ${a.generic_name}` : '',
@@ -157,7 +166,7 @@ export function Assistant() {
       }
       case 'update_medication': {
         const lines: string[] = [];
-        if (a.times?.length) lines.push(`الأوقات: ${times(med?.times)} ← ${times(a.times)}`);
+        if (a.times?.length) lines.push(`الأوقات: ${times(med?.times)} ← ${timesText(a)}`);
         if (a.dose_amount) lines.push(`الجرعة: ${med?.dose_amount || '—'} ← ${a.dose_amount}`);
         if (a.strength) lines.push(`التركيز:${med?.strength || '—'} ← ${a.strength}`);
         if (a.with_food) lines.push(`الأكل:${med ? FOOD_LABEL[med.with_food] : '—'} ← ${FOOD_LABEL[a.with_food]}`);
@@ -168,6 +177,7 @@ export function Assistant() {
       }
       case 'pause_medication': return { title: `إيقاف تذكير ${med?.name || ''} مؤقتًا`, lines: ['تقدر تستأنفه في أي وقت من صفحة الدواء'] };
       case 'log_dose': return { title: `تسجيل جرعة ${med?.name || ''}`, lines: [`موعد ${a.time ? formatTime(a.time) : ''} ${a.date && a.date !== now.date ? `بتاريخ ${formatDateShort(a.date)}` : 'اليوم'}`, a.status === 'skipped' ? 'الحالة: تخطيتها' : 'الحالة: أخذتها'] };
+      case 'add_separation': return { title: 'مسافة بين دواءين', lines: [`${med?.name || ''} و${meds.find((m) => m.id === a.separate_from_med_id)?.name || ''}`, `لا يقل الفرق بين موعديهما عن ${gapLabel(Number(a.gap_minutes) || 60)}`] };
       case 'check_interactions': return { title: 'فحص التداخل بين أدويتك', lines: [] };
       case 'analyze_adherence': return { title: 'تحليل التزامك بالأدوية', lines: [] };
       case 'scan_photo': return { title: 'تصوير علبة دواء أو وصفة', lines: [] };

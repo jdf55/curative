@@ -14,6 +14,18 @@ export const COLOR_LABEL: Record<MedColor, string> = {
   green: 'أخضر', blue: 'أزرق', orange: 'برتقالي', purple: 'بنفسجي', pink: 'وردي', teal: 'فيروزي', yellow: 'أصفر', gray: 'رمادي',
 };
 
+export const ANCHOR_LABEL: Record<string, string> = {
+  wake: 'عند الاستيقاظ', before_breakfast: 'قبل الفطور', after_breakfast: 'بعد الفطور', before_lunch: 'قبل الغداء',
+  after_lunch: 'بعد الغداء', before_dinner: 'قبل العشاء', after_dinner: 'بعد العشاء', bedtime: 'قبل النوم',
+};
+
+export const GAP_OPTIONS = [30, 60, 120, 240];
+export function gapLabel(min: number) {
+  if (min < 60) return `${min} دقيقة`;
+  const h = min / 60;
+  return h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${h} ساعات`;
+}
+
 export const DAY_SHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 export const DAY_LONG = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 

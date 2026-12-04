@@ -4,14 +4,14 @@ import { Sparkles, ShieldAlert, TriangleAlert, Info, CheckCircle2, Clock, Flame,
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
 import { addDays, adherence, dowOf, streak } from '../../shared/schedule';
-import { DAY_SHORT, errorText, formatTime } from '../lib/labels';
+import { DAY_SHORT, errorText, formatTime, gapLabel } from '../lib/labels';
 import { api, ApiError } from '../lib/api';
 import { AiConsent } from '../components/AiConsent';
 import { Spinner, useToast } from '../components/ui';
 
 interface Coach { headline_ar: string; tips: { title_ar: string; body_ar: string }[]; time_changes: { med_id: string; from: string; to: string; reason_ar: string }[] }
 interface Pair { a: string; b: string; severity: 'major' | 'moderate' | 'minor'; summary_ar: string; advice_ar: string; source: string }
-interface Inter { pairs: Pair[]; food_notes: { med: string; note_ar: string }[]; summary_ar: string; checked: string[]; sources: string[]; candidate: string | null }
+interface Inter { pairs: Pair[]; food_notes: { med: string; note_ar: string }[]; spacing?: { a: string; b: string; minutes: number; reason_ar: string }[]; summary_ar: string; checked: string[]; sources: string[]; candidate: string | null }
 
 const SEV = {
   major: { label: 'تداخل مهم', cls: 'danger', icon: ShieldAlert },
@@ -21,7 +21,7 @@ const SEV = {
 
 export function Insights() {
   const { profile } = useAuth();
-  const { meds, logs, now, ready, saveMed } = useData();
+  const { meds, logs, now, ready, saveMed, separations, addSeparation } = useData();
   const toast = useToast();
   const [params] = useSearchParams();
   const active = useMemo(() => meds.filter((m) => m.active), [meds]);
@@ -176,6 +176,23 @@ export function Insights() {
                       })}
                     </>
                   )}
+                  {(inter.spacing || []).map((sp, i) => {
+                    const find = (n: string) => meds.find((m) => m.active && (m.name === n || n.includes(m.name) || m.name.includes(n)));
+                    const A = find(sp.a), B = find(sp.b);
+                    const exists = A && B && separations.some((r) => (r.med_a === A.id && r.med_b === B.id) || (r.med_a === B.id && r.med_b === A.id));
+                    return (
+                      <div key={'sp' + i} className="action-card">
+                        <p style={{ fontWeight: 700 }}><Clock size={18} style={{ verticalAlign: '-3px' }} /> افصل بين {sp.a} و{sp.b}: {gapLabel(sp.minutes)} على الأقل</p>
+                        <p className="small muted mt">{sp.reason_ar}</p>
+                        {A && B && !exists && (
+                          <button className="btn btn-primary btn-sm mt" onClick={() => addSeparation(A.id, B.id, sp.minutes, sp.reason_ar.slice(0, 200)).then(() => toast('أضفنا قاعدة الفصل، وسننبهك إذا تقاربت المواعيد ✓')).catch(() => toast('تعذّرت الإضافة'))}>
+                            أضف التنبيه
+                          </button>
+                        )}
+                        {exists && <p className="small mt" style={{ color: 'var(--ok)', fontWeight: 600 }}>✓ التنبيه مفعّل</p>}
+                      </div>
+                    );
+                  })}
                   {inter.food_notes.map((f, i) => (
                     <div key={i} className="notice"><Utensils aria-hidden /><p><b>{f.med}:</b> {f.note_ar}</p></div>
                   ))}

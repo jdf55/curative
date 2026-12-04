@@ -8,10 +8,12 @@ export default handler(async (req) => {
   const p = verifyQuick(String(b.token || ''));
   if (!p) throw new HttpError(401, 'invalid_token');
   const db = admin();
-  const { data: med } = await db.from('medications').select('id').eq('id', p.m).eq('user_id', p.u).eq('active', true).maybeSingle();
-  if (!med) throw new HttpError(404, 'not_found');
+  const ids = [...new Set(Array.isArray(p.ms) && p.ms.length ? p.ms : [p.m])].slice(0, 20);
+  const { data: owned } = await db.from('medications').select('id').in('id', ids).eq('user_id', p.u).eq('active', true);
+  if (!owned?.length) throw new HttpError(404, 'not_found');
+  const at = new Date().toISOString();
   const { error } = await db.from('dose_logs').upsert(
-    { user_id: p.u, medication_id: p.m, scheduled_date: p.d, scheduled_time: p.t, status: 'taken', logged_at: new Date().toISOString() },
+    owned.map((m) => ({ user_id: p.u, medication_id: m.id, scheduled_date: p.d, scheduled_time: p.t, status: 'taken', logged_at: at })),
     { onConflict: 'medication_id,scheduled_date,scheduled_time', ignoreDuplicates: true },
   );
   if (error) throw new HttpError(500, 'save_failed');

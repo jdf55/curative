@@ -12,6 +12,7 @@ export interface Medication {
   dose_amount: string | null;
   with_food: WithFood;
   times: string[];
+  time_anchors: string[];
   days_of_week: number[] | null;
   start_date: string;
   end_date: string | null;
@@ -46,7 +47,14 @@ export interface Profile {
   onboarded: boolean;
   ai_consent_at: string | null;
   private_notifications: boolean;
+  wake_time: string;
+  breakfast_time: string;
+  lunch_time: string;
+  dinner_time: string;
+  bed_time: string;
 }
+
+export interface Separation { id: string; med_a: string; med_b: string; min_minutes: number; note: string | null }
 
 /** A medication suggestion coming from the AI (photo scan or assistant). */
 export interface MedDraft {
@@ -56,6 +64,7 @@ export interface MedDraft {
   form?: MedForm;
   dose_amount?: string;
   times?: string[];
+  time_anchors?: string[];
   duration_days?: number;
   with_food?: WithFood;
   notes?: string;

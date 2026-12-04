@@ -10,7 +10,7 @@ export interface MedRow {
 
 /** Loads the signed-in user's data through RLS (client acts as the user). */
 export async function loadUserContext(db: SupabaseClient, days = 28) {
-  const { data: profile } = await db.from('profiles').select('display_name, timezone').single();
+  const { data: profile } = await db.from('profiles').select('display_name, timezone, wake_time, breakfast_time, lunch_time, dinner_time, bed_time').single();
   const tz = profile?.timezone || 'Asia/Riyadh';
   const now = localParts(tz);
   const from = addDays(now.date, -(days - 1));
@@ -21,6 +21,7 @@ export async function loadUserContext(db: SupabaseClient, days = 28) {
   return {
     name: (profile?.display_name || '').split(' ')[0] || '',
     tz, now, from,
+    routine: { wake: profile?.wake_time, breakfast: profile?.breakfast_time, lunch: profile?.lunch_time, dinner: profile?.dinner_time, sleep: profile?.bed_time },
     meds: ((meds || []) as MedRow[]).map((m) => ({ ...m, skip_before: skipBefore(m.created_at, tz) })),
     logs: (logs || []) as SchedLog[],
   };

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, CheckCircle2, Clock, Flame, Moon, Plus, Sun, SunMedium, Sunset, Undo2, X, Camera, Bot, Settings as Gear, CircleAlert } from 'lucide-react';
+import { CheckCheck, TriangleAlert, Check, CheckCircle2, Clock, Flame, Moon, Plus, Sun, SunMedium, Sunset, Undo2, X, Camera, Bot, Settings as Gear, CircleAlert } from 'lucide-react';
 import { useAuth } from '../state/auth';
 import { useData } from '../state/data';
-import { addDays, dosesForDate, indexLogs, logKey, periodOf, streak, minutesBetween } from '../../shared/schedule';
-import { FOOD_LABEL, PERIOD_LABEL, countAr, formatDateLong, formatTime, greeting } from '../lib/labels';
+import { addDays, dosesForDate, indexLogs, logKey, periodOf, streak, minutesBetween, separationConflicts } from '../../shared/schedule';
+import { ANCHOR_LABEL, FOOD_LABEL, PERIOD_LABEL, gapLabel, countAr, formatDateLong, formatTime, greeting } from '../lib/labels';
 import { Empty, MedThumb, ProgressRing, Spinner, useToast } from '../components/ui';
 import type { Medication } from '../lib/types';
 
@@ -12,7 +12,7 @@ const PERIOD_ICON = { morning: Sun, noon: SunMedium, evening: Sunset, night: Moo
 
 export function Today() {
   const { profile, avatarUrl } = useAuth();
-  const { meds, logs, ready, error, now, logDose, undoDose, refresh } = useData();
+  const { meds, logs, ready, error, now, logDose, undoDose, refresh, logMany, separations } = useData();
   const toast = useToast();
   const nav = useNavigate();
   const [day, setDay] = useState<'today' | 'yesterday'>('today');
@@ -30,6 +30,20 @@ export function Today() {
     for (const d of doses) (g[periodOf(d.time)] ||= []).push(d);
     return (['morning', 'noon', 'evening', 'night'] as const).filter((k) => g[k]).map((k) => ({ key: k, items: g[k] }));
   }, [doses]);
+
+  const conflicts = useMemo(() => {
+    const seen = new Set<string>();
+    return separationConflicts(active, separations, date).filter((c) => { const k = c.rule.med_a + c.rule.med_b; if (seen.has(k)) return false; seen.add(k); return true; });
+  }, [active, separations, date]);
+  const nameOf = (id: string) => meds.find((m) => m.id === id)?.name || '';
+
+  const takeAll = async (time: string, list: Medication[]) => {
+    try {
+      await logMany(list.map((m) => ({ medId: m.id, date, time })), 'taken');
+      if ('vibrate' in navigator) navigator.vibrate?.(30);
+      toast(`سجّلنا ${countAr(list.length, 'دواء', 'دواءين', 'أدوية', 'دواءً')} ✓`, { label: 'تراجع', run: () => list.forEach((m) => undoDose(m.id, date, time)) });
+    } catch { toast('تعذّر الحفظ. تأكد من الاتصال.'); }
+  };
 
   const take = async (med: Medication, time: string, status: 'taken' | 'skipped') => {
     try {
@@ -78,6 +92,12 @@ export function Today() {
             </div>
           </section>
 
+          {conflicts.map((c) => (
+            <Link key={c.rule.med_a + c.rule.med_b} to={`/meds/${c.rule.med_a}`} className="notice warn mt" style={{ textDecoration: 'none' }}>
+              <TriangleAlert aria-hidden />
+              <p><b>{nameOf(c.rule.med_a)}</b> و<b>{nameOf(c.rule.med_b)}</b> يحتاجان {gapLabel(c.rule.min_minutes)} بينهما، وموعداهما الآن متقاربان ({formatTime(c.timeA)} و{formatTime(c.timeB)}). اضغط لتعديل الموعد.</p>
+            </Link>
+          ))}
           <div className="chips mt" role="group" aria-label="اختيار اليوم">
             <button aria-pressed={day === 'today'} className="chip" onClick={() => setDay('today')}>اليوم</button>
             <button aria-pressed={day === 'yesterday'} className="chip" onClick={() => setDay('yesterday')}>أمس</button>
@@ -88,12 +108,22 @@ export function Today() {
             return (
               <section key={key} aria-label={PERIOD_LABEL[key]}>
                 <h2 className="period"><PI aria-hidden />{PERIOD_LABEL[key]}</h2>
-                {items.map(({ med, time }) => {
+                {items.map(({ med, time }, ii) => {
+                  const firstAtTime = ii === 0 || items[ii - 1].time !== time;
+                  const pendingAtTime = firstAtTime ? items.filter((x) => x.time === time && !idx.has(logKey(x.med.id, date, x.time))).map((x) => x.med) : [];
+                  const anchor = med.time_anchors?.[med.times.indexOf(time)] || '';
                   const log = idx.get(logKey(med.id, date, time));
                   const overdue = !log && (day === 'yesterday' || minutesBetween(time, now.time) > 15);
                   const pending = !!log?.id.startsWith('tmp-');
                   return (
-                    <article key={med.id + time} className={`dose${log ? ` ${log.status}` : overdue ? ' overdue' : ''}`}>
+                    <div key={med.id + time} style={{ marginTop: firstAtTime && ii > 0 ? 14 : undefined }}>
+                    {pendingAtTime.length >= 2 && (
+                      <div className="row-between card tint" style={{ padding: '10px 14px', marginBottom: 10 }}>
+                        <span className="small" style={{ fontWeight: 600 }}>{countAr(pendingAtTime.length, 'دواء', 'دواءان', 'أدوية', 'دواءً')} الساعة {formatTime(time)}</span>
+                        <button className="btn btn-primary btn-sm" onClick={() => takeAll(time, pendingAtTime)}><CheckCheck />أخذتها كلها</button>
+                      </div>
+                    )}
+                    <article className={`dose${log ? ` ${log.status}` : overdue ? ' overdue' : ''}`}>
                       <Link to={`/meds/${med.id}`} aria-label={`تفاصيل ${med.name}`}><MedThumb med={med} /></Link>
                       <div className="grow">
                         <div className="row" style={{ gap: 8 }}>
@@ -101,7 +131,7 @@ export function Today() {
                           {overdue && <span className="badge warn">متأخرة</span>}
                         </div>
                         <div className="dose-name">{med.name}{med.strength ? <span className="muted small"> {med.strength}</span> : null}</div>
-                        <div className="dose-meta">{[med.dose_amount, med.with_food !== 'any' ? FOOD_LABEL[med.with_food] : ''].filter(Boolean).join(' · ') || 'جرعة واحدة'}</div>
+                        <div className="dose-meta">{[anchor ? ANCHOR_LABEL[anchor] : '', med.dose_amount, med.with_food !== 'any' && !anchor.includes('_') ? FOOD_LABEL[med.with_food] : ''].filter(Boolean).join(' · ') || 'جرعة واحدة'}</div>
                       </div>
                       {log ? (
                         <div className="dose-done">
@@ -115,6 +145,7 @@ export function Today() {
                         </div>
                       )}
                     </article>
+                    </div>
                   );
                 })}
               </section>

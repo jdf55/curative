@@ -1,12 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, PHOTO_BUCKET } from '../lib/supabase';
-import type { DoseLog, MedInput, Medication } from '../lib/types';
+import type { DoseLog, MedInput, Medication, Separation } from '../lib/types';
 import { addDays, localParts, skipBefore } from '../../shared/schedule';
 import { useAuth } from './auth';
 
 interface DataCtx {
   meds: Medication[];
   logs: DoseLog[];
+  separations: Separation[];
+  addSeparation: (a: string, b: string, minutes: number, note?: string) => Promise<void>;
+  removeSeparation: (id: string) => Promise<void>;
+  logMany: (items: { medId: string; date: string; time: string }[], status: 'taken' | 'skipped') => Promise<void>;
   ready: boolean;
   error: string | null;
   now: { date: string; time: string; dow: number };
@@ -28,6 +32,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const tz = profile?.timezone || 'Asia/Riyadh';
   const [meds, setMeds] = useState<Medication[]>([]);
   const [logs, setLogs] = useState<DoseLog[]>([]);
+  const [separations, setSeparations] = useState<Separation[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => localParts(tz));
@@ -45,10 +50,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!session) return;
     const from = addDays(localParts(tz).date, -HISTORY_DAYS);
-    const [m, l] = await Promise.all([
+    const [m, l, sp] = await Promise.all([
       supabase.from('medications').select('*').order('created_at'),
       supabase.from('dose_logs').select('id,medication_id,scheduled_date,scheduled_time,status,logged_at').gte('scheduled_date', from),
+      supabase.from('med_separations').select('id,med_a,med_b,min_minutes,note'),
     ]);
+    if (!sp.error) setSeparations(sp.data as Separation[]);
     if (m.error || l.error) { setError('load_failed'); setReady(true); return; }
     setMeds((m.data as Medication[]).map((x) => ({ ...x, skip_before: skipBefore(x.created_at, tz) })));
     setLogs(l.data as DoseLog[]);
@@ -90,6 +97,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (e) throw e;
     if (med?.photo_path) await supabase.storage.from(PHOTO_BUCKET).remove([med.photo_path]);
     setMeds((ms) => ms.filter((m) => m.id !== id));
+    setSeparations((s) => s.filter((x) => x.med_a !== id && x.med_b !== id));
     setLogs((ls) => ls.filter((l) => l.medication_id !== id));
   }, [meds]);
 
@@ -111,6 +119,34 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (e) { setLogs(prev); throw e; }
   }, [logs]);
 
+  const logMany = useCallback(async (items: { medId: string; date: string; time: string }[], status: 'taken' | 'skipped') => {
+    if (!items.length) return;
+    const now = new Date().toISOString();
+    const prev = logs;
+    const key = (x: { medication_id: string; scheduled_date: string; scheduled_time: string }) => `${x.medication_id}|${x.scheduled_date}|${x.scheduled_time}`;
+    const temps: DoseLog[] = items.map((i) => ({ id: `tmp-${i.medId}-${i.date}-${i.time}`, medication_id: i.medId, scheduled_date: i.date, scheduled_time: i.time, status, logged_at: now }));
+    const keys = new Set(temps.map(key));
+    setLogs((ls) => [...ls.filter((l) => !keys.has(key(l))), ...temps]);
+    const { data, error: e } = await supabase.from('dose_logs')
+      .upsert(items.map((i) => ({ medication_id: i.medId, scheduled_date: i.date, scheduled_time: i.time, status, logged_at: now })), { onConflict: 'medication_id,scheduled_date,scheduled_time' })
+      .select('id,medication_id,scheduled_date,scheduled_time,status,logged_at');
+    if (e) { setLogs(prev); throw e; }
+    const saved = new Map((data as DoseLog[]).map((d) => [key(d), d]));
+    setLogs((ls) => ls.map((l) => saved.get(key(l)) || l));
+  }, [logs]);
+
+  const addSeparation = useCallback(async (a: string, b: string, minutes: number, note?: string) => {
+    const { data, error: e } = await supabase.from('med_separations').insert({ med_a: a, med_b: b, min_minutes: minutes, note: note || null }).select('id,med_a,med_b,min_minutes,note').single();
+    if (e) throw e;
+    setSeparations((s) => [...s, data as Separation]);
+  }, []);
+
+  const removeSeparation = useCallback(async (id: string) => {
+    const { error: e } = await supabase.from('med_separations').delete().eq('id', id);
+    if (e) throw e;
+    setSeparations((s) => s.filter((x) => x.id !== id));
+  }, []);
+
   const photoUrl = useCallback(async (path: string | null) => {
     if (!path) return null;
     const c = urlCache.current.get(path);
@@ -129,8 +165,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return path;
   }, [session]);
 
-  const value = useMemo(() => ({ meds, logs, ready, error, now, refresh, saveMed, setActive, deleteMed, logDose, undoDose, photoUrl, uploadPhoto }),
-    [meds, logs, ready, error, now, refresh, saveMed, setActive, deleteMed, logDose, undoDose, photoUrl, uploadPhoto]);
+  const value = useMemo(() => ({ meds, logs, separations, addSeparation, removeSeparation, logMany, ready, error, now, refresh, saveMed, setActive, deleteMed, logDose, undoDose, photoUrl, uploadPhoto }),
+    [meds, logs, separations, addSeparation, removeSeparation, logMany, ready, error, now, refresh, saveMed, setActive, deleteMed, logDose, undoDose, photoUrl, uploadPhoto]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -10,7 +10,7 @@ import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
 import { countAr, errorText, FORM_LABEL, presetTimes, timesSummary } from '../lib/labels';
 import type { MedDraft, MedInput } from '../lib/types';
-import { addDays, TIME_RE } from '../../shared/schedule';
+import { addDays, anchorTime, normalizeTimes, TIME_RE, type Anchor } from '../../shared/schedule';
 import { supabase, PHOTO_BUCKET } from '../lib/supabase';
 
 const toLatinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
@@ -28,7 +28,7 @@ export function MedEdit() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const blank: FormState = {
-    name: '', generic_name: '', strength: '', form: 'tablet', dose_amount: '', times: ['09:00'],
+    name: '', generic_name: '', strength: '', form: 'tablet', dose_amount: '', times: ['09:00'], anchors: [],
     everyDay: true, days: [], ongoing: true, duration: '', start_date: now.date, with_food: 'any', color: 'green', notes: '',
   };
   const [f, setF] = useState<FormState>(blank);
@@ -48,7 +48,7 @@ export function MedEdit() {
     const days = existing.end_date ? Math.round((Date.parse(existing.end_date) - Date.parse(existing.start_date)) / 86400000) + 1 : 0;
     setF({
       name: existing.name, generic_name: existing.generic_name || '', strength: existing.strength || '', form: existing.form,
-      dose_amount: existing.dose_amount || '', times: existing.times.length ? existing.times : ['09:00'],
+      dose_amount: existing.dose_amount || '', times: existing.times.length ? existing.times : ['09:00'], anchors: existing.time_anchors || [],
       everyDay: !existing.days_of_week?.length || existing.days_of_week.length === 7, days: existing.days_of_week || [],
       ongoing: !existing.end_date, duration: days ? String(days) : '', start_date: existing.start_date,
       with_food: existing.with_food, color: existing.color, notes: existing.notes || '',
@@ -59,10 +59,17 @@ export function MedEdit() {
 
   const set = (p: Partial<FormState>) => { setDirty(true); setF((s) => ({ ...s, ...p })); };
 
+  /** AI drafts may tie times to the routine ("قبل النوم"); compute the clock time from this user's routine. */
+  const draftTimes = (d: MedDraft) => {
+    const raw = d.times?.length ? d.times : presetTimes(1);
+    const anchors = (d.time_anchors || []).slice(0, raw.length);
+    return { times: raw.map((t, i) => (anchors[i] ? anchorTime(anchors[i] as Anchor, profile) || t : t)), anchors };
+  };
+
   const fromDraft = (d: MedDraft): FormState => ({
     ...blank,
     name: d.name || '', generic_name: d.generic_name || '', strength: d.strength || '', form: d.form || 'tablet',
-    dose_amount: d.dose_amount || '', times: d.times?.length ? d.times : presetTimes(1),
+    dose_amount: d.dose_amount || '', ...draftTimes(d),
     ongoing: !d.duration_days, duration: d.duration_days ? String(d.duration_days) : '',
     with_food: d.with_food || 'any', notes: d.notes || '',
   });
@@ -122,7 +129,7 @@ export function MedEdit() {
     return {
       name: s.name.trim(), generic_name: s.generic_name.trim() || null, strength: s.strength.trim() || null, form: s.form,
       dose_amount: s.dose_amount.trim() || null, with_food: s.with_food, color: s.color, notes: s.notes.trim() || null,
-      times: [...new Set(s.times)].sort(),
+      ...(() => { const n = normalizeTimes(s.times, s.anchors); return { times: n.times, time_anchors: n.anchors }; })(),
       days_of_week: s.everyDay || s.days.length === 7 ? null : [...s.days].sort(),
       start_date: s.start_date || now.date,
       end_date: s.ongoing ? null : addDays(s.start_date || now.date, dur - 1),
@@ -263,7 +270,7 @@ export function MedEdit() {
           {existing && !photo && aiOk && (
             <button className="btn btn-soft btn-block" onClick={() => fileRef.current?.click()}><Camera />{existing.photo_path ? 'تغيير صورة العلبة' : 'أضف صورة العلبة'}</button>
           )}
-          <MedFormFields f={f} set={set} errors={errors} />
+          <MedFormFields f={f} set={set} errors={errors} routine={profile || undefined} />
           <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? <Spinner small /> : existing ? 'حفظ التعديلات' : 'حفظ الدواء'}</button>
         </div>
       )}
