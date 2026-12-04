@@ -30,6 +30,7 @@ const schema = {
           duration_days: { type: 'integer', description: '0 = ongoing / unchanged' },
           interval_hours: { type: 'integer', description: 'For «every N hours from the last dose» medicines (e.g. «حبة كل 24 ساعة من أول حبة», weekly = 168); 0 for normal fixed daily times' },
           total_doses: { type: 'integer', description: 'Number of doses for interval medicines (e.g. 4 tablets); 0 = ongoing' },
+          first_dose_time: { type: 'string', description: 'For interval medicines: HH:MM of the first dose (next occurrence), or "now" if the user says they just took it; empty if unknown' },
           with_food: { type: 'string', enum: ['any', 'before', 'after', 'with', 'empty'] },
           notes: { type: 'string' },
           date: { type: 'string', description: 'YYYY-MM-DD for log_dose' },
@@ -68,7 +69,7 @@ export default handler(async (req) => {
 - عند الإضافة: استنتج الأوقات من كلامه (مثل "مرتين باليوم" = 09:00 و21:00) واذكرها في summary_ar. إن نقصت معلومة ضرورية (اسم الدواء أو عدد المرات) فاسأله قبل اقتراح الإجراء.
 - update_medication / pause_medication / log_dose تستخدم med_id من قائمة أدويته فقط. لا تخترع معرّفات.
 - log_dose: استخدم تاريخ اليوم ${ctx.now.date} ووقت الجرعة المجدول من جدول اليوم.
-- إذا قال إن الجرعة التالية تكون بعد عدد ساعات من الجرعة السابقة (مثل «4 حبات كل حبة بعد 24 ساعة من اللي قبلها» أو «حبة كل 12 ساعة») فاستخدم interval_hours و total_doses ولا تضع times.
+- إذا قال إن الجرعة التالية تكون بعد عدد ساعات من الجرعة السابقة (مثل «4 حبات كل حبة بعد 24 ساعة من اللي قبلها» أو «حبة كل 12 ساعة») فاستخدم interval_hours و total_doses ولا تضع times. واسأله متى سيأخذ أول جرعة إذا لم يذكر ذلك، ثم ضع الوقت في first_dose_time (أو time_anchors[0] مثل after_dinner إذا قال «بعد العشاء»، أو now إذا قال إنه أخذها الآن).
 - إذا قال «قبل النوم» أو «قبل الفطور» ونحوها فاستخدم time_anchors مع وقت من روتينه أدناه.
 - add_separation: عندما يطلب ألا يأخذ دواءين معًا أو يذكر أن بينهما مسافة؛ استخدم med_id و separate_from_med_id و gap_minutes (لا تخترع المسافة؛ إن لم يحددها فاسأله أو اقترح سؤال الصيدلي).
 - إذا سأل عن تداخل الأدوية فاقترح check_interactions. إذا أراد تصوير علبة أو وصفة فاقترح scan_photo. إذا سأل عن التزامه فاشرح من الإحصاءات واقترح analyze_adherence.

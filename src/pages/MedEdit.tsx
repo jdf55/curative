@@ -3,14 +3,14 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Camera, ImagePlus, Keyboard, RefreshCw, Sparkles, CircleAlert, Check } from 'lucide-react';
 import { useData } from '../state/data';
 import { useAuth } from '../state/auth';
-import { MedFormFields, type FormState } from '../components/MedFormFields';
+import { MedFormFields, toLocalInput, type FormState } from '../components/MedFormFields';
 import { ConfirmSheet, Spinner, useToast } from '../components/ui';
 import { AiConsent } from '../components/AiConsent';
 import { api, ApiError } from '../lib/api';
 import { blobToBase64, compressImage } from '../lib/image';
 import { countAr, errorText, FORM_LABEL, presetTimes, timesSummary } from '../lib/labels';
 import type { MedDraft, MedInput } from '../lib/types';
-import { addDays, anchorTime, normalizeTimes, TIME_RE, type Anchor } from '../../shared/schedule';
+import { addDays, anchorTime, normalizeTimes, slotOf, TIME_RE, type Anchor } from '../../shared/schedule';
 import { supabase, PHOTO_BUCKET } from '../lib/supabase';
 
 const toLatinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
@@ -23,14 +23,15 @@ export function MedEdit() {
   const nav = useNavigate();
   const toast = useToast();
   const { profile } = useAuth();
-  const { meds, saveMed, uploadPhoto, now } = useData();
+  const { meds, logs, saveMed, uploadPhoto, now, logDose } = useData();
   const existing = useMemo(() => meds.find((m) => m.id === id), [meds, id]);
+  const started = !!existing && logs.some((l) => l.medication_id === existing.id && l.status === 'taken');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const blank: FormState = {
     name: '', generic_name: '', strength: '', form: 'tablet', dose_amount: '', times: ['09:00'], anchors: [],
     everyDay: true, days: [], ongoing: true, duration: '', start_date: now.date, with_food: 'any', color: 'green', notes: '',
-    scheduleType: 'fixed', intervalHours: '24', totalDoses: '',
+    scheduleType: 'fixed', intervalHours: '24', totalDoses: '', firstDose: '',
   };
   const [f, setF] = useState<FormState>(blank);
   const [mode, setMode] = useState<'choose' | 'scanning' | 'pick' | 'form'>(id || params.get('manual') ? 'form' : 'choose');
@@ -54,6 +55,7 @@ export function MedEdit() {
       ongoing: !existing.end_date, duration: days ? String(days) : '', start_date: existing.start_date,
       with_food: existing.with_food, color: existing.color, notes: existing.notes || '',
       scheduleType: existing.schedule_type || 'fixed', intervalHours: String(existing.interval_hours || 24), totalDoses: existing.total_doses ? String(existing.total_doses) : '',
+      firstDose: existing.first_dose_at ? toLocalInput(new Date(existing.first_dose_at)) : '',
     });
   }, [existing]);
 
@@ -124,6 +126,7 @@ export function MedEdit() {
       if (!h || h < 1 || h > 720) e.interval = 'اكتب عدد الساعات بين الجرعات (من 1 إلى 720)';
       const t = s.totalDoses ? Number(toLatinDigits(s.totalDoses)) : 0;
       if (s.totalDoses && (!t || t < 1 || t > 365)) e.total = 'اكتب عدد الجرعات (من 1 إلى 365) أو اتركه فارغًا';
+      if (!started && (!s.firstDose || Number.isNaN(new Date(s.firstDose).getTime()))) e.firstDose = 'اختر موعد أول جرعة حتى نذكّرك بها';
       return e;
     }
     const times = [...new Set(s.times)];
@@ -146,6 +149,7 @@ export function MedEdit() {
         ...common, schedule_type: 'interval', times: [], time_anchors: [], days_of_week: null, end_date: null,
         start_date: existing?.start_date || now.date,
         interval_hours: Number(toLatinDigits(s.intervalHours)), total_doses: s.totalDoses ? Number(toLatinDigits(s.totalDoses)) : null,
+        ...(started ? {} : { first_dose_at: s.firstDose ? new Date(s.firstDose).toISOString() : null }),
       };
     }
     return {
@@ -166,7 +170,7 @@ export function MedEdit() {
     if (Object.keys(e).length) {
       toast('بعض المعلومات ناقصة. صحّح الحقل المحدد باللون الأحمر.');
       const first = Object.keys(e)[0];
-      const el = document.getElementById(({ name: 'name', duration: 'dur', times: 'times-field', interval: 'ih', total: 'td' } as Record<string, string>)[first] || 'days-field');
+      const el = document.getElementById(({ name: 'name', duration: 'dur', times: 'times-field', interval: 'ih', total: 'td', firstDose: 'first-dose' } as Record<string, string>)[first] || 'days-field');
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (el instanceof HTMLInputElement) setTimeout(() => el.focus(), 300);
       return;
@@ -175,6 +179,14 @@ export function MedEdit() {
     try {
       // save the medicine first; the photo follows in the background so a slow upload never blocks saving
       const med = await saveMed(toInput(f, undefined), existing?.id);
+      // a first dose time that already passed counts as taken
+      if (f.scheduleType === 'interval' && !started && f.firstDose) {
+        const at = new Date(f.firstDose);
+        if (at.getTime() <= Date.now() + 60_000) {
+          const slot = slotOf(at, profile?.timezone || 'Asia/Riyadh');
+          await logDose(med.id, slot.date, slot.time, 'taken', at.toISOString()).catch(() => {});
+        }
+      }
       toast(existing ? 'حفظنا التعديلات ✓' : `أضفنا ${med.name} ✓`);
       nav(existing ? `/meds/${med.id}` : '/today', { replace: true });
       if (photo && keepPhoto) attachPhoto(photo.blob, [med.id], existing?.photo_path || null);
@@ -293,7 +305,7 @@ export function MedEdit() {
           {existing && !photo && aiOk && (
             <button className="btn btn-soft btn-block" onClick={() => fileRef.current?.click()}><Camera />{existing.photo_path ? 'تغيير صورة العلبة' : 'أضف صورة العلبة'}</button>
           )}
-          <MedFormFields f={f} set={set} errors={errors} routine={profile || undefined} />
+          <MedFormFields f={f} set={set} errors={errors} routine={profile || undefined} started={started} />
           <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? <Spinner small /> : existing ? 'حفظ التعديلات' : 'حفظ الدواء'}</button>
         </div>
       )}

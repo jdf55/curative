@@ -67,7 +67,7 @@ export function IntervalDoses() {
                   : !st.started && !due ? 'لم تبدأ بعد. سجّل أول جرعة عند أخذها'
                   : [progress, st.remaining !== null ? `باقي ${countAr(st.remaining, 'جرعة', 'جرعتان', 'جرعات', 'جرعة')}` : ''].filter(Boolean).join(' · ')}
               </div>
-              {slot && !st.done && <div className="small" style={{ marginTop: 4, fontWeight: 600 }}><Clock size={16} style={{ verticalAlign: '-3px' }} /> {isDue ? 'حان موعدها' : 'الجرعة القادمة'}: {relativeDue(slot.date, slot.time, now.date)}</div>}
+              {slot && !st.done && <div className="small" style={{ marginTop: 4, fontWeight: 600 }}><Clock size={16} style={{ verticalAlign: '-3px' }} /> {isDue ? 'حان موعدها' : st.started ? 'الجرعة القادمة' : 'أول جرعة'}: {relativeDue(slot.date, slot.time, now.date)}</div>}
             </div>
             {st.done ? (
               <div className="dose-done"><span className="row" style={{ gap: 6 }}><CheckCircle2 aria-hidden />اكتمل العلاج</span></div>
@@ -75,6 +75,7 @@ export function IntervalDoses() {
               <div className="dose-actions">
                 <button className="btn btn-primary" onClick={() => take(med, new Date(), null)}><Check />أخذت أول جرعة الآن</button>
                 <button className="btn btn-secondary" onClick={() => { setEarlier(med); setWhen(''); }} aria-label="أخذتها في وقت سابق"><History /></button>
+                <Link className="btn btn-ghost btn-sm" style={{ gridColumn: '1 / -1' }} to={`/meds/${med.id}/edit`}><Clock />حدد موعد أول جرعة للتذكير</Link>
               </div>
             ) : isDue ? (
               <div className="dose-actions">

@@ -10,11 +10,12 @@ import { speak, speechInputSupported, startDictation, stopSpeaking } from '../li
 import { AiConsent } from '../components/AiConsent';
 import { useToast } from '../components/ui';
 import type { MedForm, WithFood } from '../lib/types';
-import { addDays, anchorTime, normalizeTimes, type Anchor } from '../../shared/schedule';
+import { addDays, anchorTime, normalizeTimes, slotOf, type Anchor } from '../../shared/schedule';
+import { nextLocal } from '../components/MedFormFields';
 
 interface Action {
   type: 'add_medication' | 'update_medication' | 'pause_medication' | 'log_dose' | 'check_interactions' | 'scan_photo' | 'analyze_adherence' | 'add_separation';
-  time_anchors?: string[]; separate_from_med_id?: string; gap_minutes?: number; interval_hours?: number; total_doses?: number;
+  time_anchors?: string[]; separate_from_med_id?: string; gap_minutes?: number; interval_hours?: number; total_doses?: number; first_dose_time?: string;
   summary_ar: string; med_id?: string; name?: string; generic_name?: string; strength?: string; form?: MedForm; dose_amount?: string;
   times?: string[]; duration_days?: number; with_food?: WithFood; notes?: string; date?: string; time?: string; status?: 'taken' | 'skipped';
   state?: 'pending' | 'done' | 'cancelled' | 'running';
@@ -97,12 +98,16 @@ export function Assistant() {
       switch (a.type) {
         case 'add_medication': {
           const r = resolve(a);
-          await saveMed({
+          const saved = await saveMed({
             name: (a.name || '').slice(0, 80), generic_name: a.generic_name || null, strength: a.strength || null, form: a.form || 'tablet',
             dose_amount: a.dose_amount || null, with_food: a.with_food || 'any', notes: a.notes || null,
-            ...(a.interval_hours ? { schedule_type: 'interval' as const, interval_hours: a.interval_hours, total_doses: a.total_doses || null, times: [], time_anchors: [] } : { times: r.times, time_anchors: r.anchors }),
+            ...(a.interval_hours ? { schedule_type: 'interval' as const, interval_hours: a.interval_hours, total_doses: a.total_doses || null, times: [], time_anchors: [], first_dose_at: (() => { const d = firstDoseOf(a); return d && a.first_dose_time !== 'now' ? d.toISOString() : null; })() } : { times: r.times, time_anchors: r.anchors }),
             start_date: now.date, end_date: a.duration_days && !a.interval_hours ? addDays(now.date, a.duration_days - 1) : null,
           });
+          if (a.interval_hours && a.first_dose_time === 'now') {
+            const slot = slotOf(new Date(), profile?.timezone || 'Asia/Riyadh');
+            await logDose(saved.id, slot.date, slot.time, 'taken');
+          }
           break;
         }
         case 'update_medication': {
@@ -150,6 +155,15 @@ export function Assistant() {
   };
   const timesText = (a: Action) => { const r = resolve(a); return r.times.map((t, i) => formatTime(t) + (r.anchors[i] ? ` (${ANCHOR_LABEL[r.anchors[i]]})` : '')).join('، '); };
 
+  /** First dose moment for interval medicines: "now", an HH:MM, or a routine anchor → next occurrence. */
+  const firstDoseOf = (a: Action): Date | null => {
+    if (a.first_dose_time === 'now') return new Date();
+    const anchor = a.time_anchors?.[0];
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.first_dose_time || '') ? a.first_dose_time! : anchor ? anchorTime(anchor as Anchor, profile) : null;
+    return hhmm ? new Date(nextLocal(hhmm)) : null;
+  };
+  const fmtWhen = (d: Date) => `${d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long' })} ${formatTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)}`;
+
   /** What will actually happen, built from the action's real fields (never from the model's own summary). */
   const describe = (a: Action): { title: string; lines: string[] } => {
     const med = meds.find((m) => m.id === a.med_id);
@@ -160,7 +174,7 @@ export function Assistant() {
           `${intervalLabel(a.interval_hours)} من آخر جرعة تأخذها`,
           a.total_doses ? `عدد الجرعات: ${a.total_doses}` : 'مستمر',
           a.dose_amount ? `الجرعة: ${a.dose_amount}` : '',
-          'بعد الحفظ اضغط «أخذت أول جرعة» في صفحة اليوم عند أخذها',
+          (() => { const d = firstDoseOf(a); return d ? (a.first_dose_time === 'now' ? 'أول جرعة: أخذتها الآن' : `أول جرعة: ${fmtWhen(d)}`) : 'أول جرعة: حددها من صفحة اليوم عند أخذها'; })(),
         ].filter(Boolean) };
         return { title: `إضافة دواء: ${a.name}${a.strength ? ' ' + a.strength : ''}`, lines: [
           `التذكير: ${timesText(a)}`,

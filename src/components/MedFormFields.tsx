@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import type { MedColor, MedForm, WithFood } from '../lib/types';
-import { ANCHOR_LABEL, INTERVAL_OPTIONS, intervalLabel, COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
+import { ANCHOR_LABEL, INTERVAL_OPTIONS, intervalLabel, formatTime, COLORS, COLOR_LABEL, DAY_SHORT, FOOD_LABEL, FORM_LABEL, presetTimes } from '../lib/labels';
 import { ANCHORS, anchorTime, type Anchor, type Routine } from '../../shared/schedule';
 import { FormIcon } from './ui';
 
@@ -14,6 +14,8 @@ export interface FormState {
   anchors: string[];
   scheduleType: 'fixed' | 'interval';
   intervalHours: string;
+  /** datetime-local value (browser time) of the first dose; '' = not set */
+  firstDose: string;
   totalDoses: string;
   everyDay: boolean;
   days: number[];
@@ -25,7 +27,28 @@ export interface FormState {
   notes: string;
 }
 
-export function MedFormFields({ f, set, errors, routine }: { f: FormState; set: (p: Partial<FormState>) => void; errors: Record<string, string>; routine?: Partial<Routine> }) {
+/** Date → value for <input type="datetime-local"> in the browser's time. */
+export function toLocalInput(d: Date) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/** Next occurrence of HH:MM (today if still ahead, else tomorrow). */
+export function nextLocal(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const d = new Date(); d.setSeconds(0, 0); d.setHours(h, m);
+  if (d.getTime() < Date.now() - 60_000) d.setDate(d.getDate() + 1);
+  return toLocalInput(d);
+}
+function firstDoseHint(v: string, hours: number) {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const past = d.getTime() <= Date.now() + 60_000;
+  const next = new Date(d.getTime() + hours * 3600_000);
+  const fmt = (x: Date) => `${x.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long' })} ${formatTime(`${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`)}`;
+  return past ? `سنسجّلها كأول جرعة مأخوذة، والجرعة التالية ${fmt(next)}.` : `نذكّرك بأول جرعة ${fmt(d)}، ثم كل جرعة بعد ${hours} ساعة من التي قبلها.`;
+}
+
+export function MedFormFields({ f, set, errors, routine, started }: { f: FormState; set: (p: Partial<FormState>) => void; errors: Record<string, string>; routine?: Partial<Routine>; started?: boolean }) {
   const anchors = f.times.map((_, i) => f.anchors[i] || '');
   // typing a clock time unties it from the routine
   const setTime = (i: number, v: string) => set({ times: f.times.map((t, j) => (j === i ? v : t)), anchors: anchors.map((a, j) => (j === i ? '' : a)) });
@@ -87,7 +110,19 @@ export function MedFormFields({ f, set, errors, routine }: { f: FormState; set: 
               </div>
             </div>
             {(errors.interval || errors.total) && <span className="error-text">{errors.interval || errors.total}</span>}
-            <p className="hint">بعد الحفظ، اضغط «أخذت أول جرعة» في صفحة اليوم وقت ما تأخذها، ونذكّرك بالباقي في مواعيدها.</p>
+            {!started && <div className="field" id="first-dose">
+              <label htmlFor="fd">متى أول جرعة؟ *</label>
+              <div className="chips">
+                {(['after_breakfast', 'after_lunch', 'after_dinner', 'bedtime'] as Anchor[]).map((a) => {
+                  const t = anchorTime(a, routine);
+                  return t ? <button type="button" key={a} className="chip" aria-pressed={f.firstDose === nextLocal(t)} onClick={() => set({ firstDose: nextLocal(t) })}>{ANCHOR_LABEL[a]} ({formatTime(t)})</button> : null;
+                })}
+                <button type="button" className="chip" onClick={() => set({ firstDose: toLocalInput(new Date()) })}>أخذتها الآن</button>
+              </div>
+              <input id="fd" type="datetime-local" className={`input${errors.firstDose ? ' invalid' : ''}`} value={f.firstDose} onChange={(e) => set({ firstDose: e.target.value })} aria-label="موعد أول جرعة" />
+              {f.firstDose && <span className="hint">{firstDoseHint(f.firstDose, Number(f.intervalHours) || 24)}</span>}
+              {errors.firstDose && <span className="error-text">{errors.firstDose}</span>}
+            </div>}
           </div>
         )}
       </div>
