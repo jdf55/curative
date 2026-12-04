@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" id="metaTheme" content="#F5F0E8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="دوائي" />
+  <title>دوائي</title>
+  <link rel="manifest" id="pwaManifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0D0D0D;
+      --paper: #F5F0E8;
+      --card-dark-bg: #0D0D0D;
+      --card-light-bg: #EDE8DF;
+      --accent: #C8FF00;
+      --accent2: #FF6B35;
+      --muted: rgba(13,13,13,0.4);
+      --radius: 22px;
+      --icon-btn-bg: #EDE8DF;
+      --icon-btn-hover: #ddd8cf;
+      --add-btn-border: rgba(13,13,13,0.2);
+      --add-btn-hover-border: rgba(13,13,13,0.4);
+      --add-btn-color: rgba(13,13,13,0.4);
+      --add-btn-hover-color: #0D0D0D;
+      --streak-bg: rgba(255,255,255,0.5);
+      --streak-border: rgba(13,13,13,0.08);
+    }
+    html.dark {
+      --ink: #F0EBE1;
+      --paper: #131210;
+      --card-dark-bg: #1E1C18;
+      --card-light-bg: #252320;
+      --muted: rgba(240,235,225,0.38);
+      --icon-btn-bg: #252320;
+      --icon-btn-hover: #2f2d29;
+      --add-btn-border: rgba(240,235,225,0.18);
+      --add-btn-hover-border: rgba(240,235,225,0.38);
+      --add-btn-color: rgba(240,235,225,0.35);
+      --add-btn-hover-color: #F0EBE1;
+      --streak-bg: rgba(255,255,255,0.04);
+      --streak-border: rgba(255,255,255,0.07);
+    }
+
+    html, body { min-height: 100vh; background: var(--paper); color: var(--ink); font-family: 'DM Sans', sans-serif; transition: background 0.3s, color 0.3s; }
+    body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; }
+
+    .screen { display:none; position:relative; z-index:1; max-width:440px; margin:0 auto; padding:2.5rem 1.25rem 5rem; min-height:100vh; }
+    .screen.active { display:block; }
+
+    /* ── SETUP ── */
+    .setup-eyebrow { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); margin-bottom:.6rem; }
+    .setup-heading  { font-family:'Syne',sans-serif; font-size:40px; font-weight:800; line-height:.95; letter-spacing:-.02em; margin-bottom:.5rem; }
+    .setup-sub      { font-size:13px; color:var(--muted); margin-bottom:2rem; line-height:1.5; }
+    .med-rows { display:flex; flex-direction:column; gap:10px; margin-bottom:12px; }
+
+    .med-row { background:var(--card-dark-bg); border-radius:18px; padding:1.25rem; position:relative; color:#fff; transition:background .3s; }
+    html.dark .med-row { color:var(--ink); }
+    .med-row:nth-child(even) { background:var(--card-light-bg); color:var(--ink); border:1.5px solid rgba(13,13,13,.08); }
+    html.dark .med-row:nth-child(even) { border-color:rgba(255,255,255,.06); }
+    html.dark .med-row:nth-child(odd)  { color:var(--ink); }
+
+    .med-row-label { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; opacity:.4; margin-bottom:.9rem; display:flex; align-items:center; justify-content:space-between; }
+    .remove-btn { background:none; border:none; cursor:pointer; font-size:15px; opacity:.35; line-height:1; padding:0; color:inherit; transition:opacity .15s; }
+    .remove-btn:hover { opacity:.8; }
+
+    .med-row-fields   { display:grid; grid-template-columns:1fr 75px 105px; gap:8px; }
+    .med-row-fields-2 { display:grid; grid-template-columns:1fr; gap:8px; margin-top:8px; }
+
+    .field label { display:block; font-size:10px; letter-spacing:.07em; text-transform:uppercase; margin-bottom:4px; color:var(--muted); }
+    .field input {
+      width:100%; border-radius:10px; border:none;
+      padding:.55rem .75rem;
+      font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+      outline:none; transition:box-shadow .15s; -webkit-appearance:none;
+      background:rgba(255,255,255,.09); color:#fff;
+    }
+    .field input[type="time"] {
+      -webkit-appearance:auto; appearance:auto;
+      font-size:13px; padding:.55rem .4rem; color-scheme:dark;
+    }
+    html.dark .field input[type="time"] { color-scheme:dark; }
+    html:not(.dark) .med-row:nth-child(even) .field input[type="time"] { color-scheme:light; }
+    html.dark .field input { background:rgba(255,255,255,.07); color:var(--ink); }
+    .field input::placeholder { color:rgba(255,255,255,.2); }
+    html.dark .field input::placeholder { color:rgba(240,235,225,.25); }
+    .field input:focus { box-shadow:0 0 0 2px var(--accent); }
+    .med-row:nth-child(even) .field input { background:rgba(255,255,255,.65); color:var(--ink); }
+    .med-row:nth-child(even) .field input::placeholder { color:rgba(13,13,13,.22); }
+    html.dark .med-row:nth-child(even) .field input { background:rgba(255,255,255,.08); color:var(--ink); }
+
+    .add-med-btn { width:100%; padding:.9rem; background:none; border:1.5px dashed var(--add-btn-border); border-radius:18px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; color:var(--add-btn-color); cursor:pointer; transition:all .15s; letter-spacing:.05em; }
+    .add-med-btn:hover { border-color:var(--add-btn-hover-border); color:var(--add-btn-hover-color); }
+
+    .start-btn { width:100%; margin-top:1.25rem; padding:1.1rem; border:none; border-radius:var(--radius); background:var(--ink); color:var(--accent); font-family:'Syne',sans-serif; font-size:15px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; transition:transform .12s,opacity .12s; }
+    .start-btn:hover  { opacity:.85; }
+    .start-btn:active { transform:scale(.98); }
+    .err-msg { text-align:center; font-size:12px; color:var(--accent2); margin-top:.6rem; min-height:18px; }
+
+    /* ── HOME HEADER ── */
+    .header { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:2.5rem; }
+    .header-title { font-family:'Syne',sans-serif; font-size:38px; font-weight:800; line-height:.95; letter-spacing:-.02em; }
+    .header-right { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+    .header-date  { font-size:12px; color:var(--muted); text-align:left; line-height:1.5; }
+    .header-date strong { display:block; font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:var(--ink); }
+    .header-btns { display:flex; gap:6px; }
+    .icon-btn { background:var(--icon-btn-bg); border:none; border-radius:50%; width:36px; height:36px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s; flex-shrink:0; }
+    .icon-btn:hover { background:var(--icon-btn-hover); }
+    .icon-btn svg { width:16px; height:16px; }
+
+    /* ── CARDS ── */
+    .cards-list { display:flex; flex-direction:column; gap:10px; }
+    .card { border-radius:var(--radius); padding:1.75rem; position:relative; overflow:hidden; transition:transform .12s,background .3s; }
+    .card:active { transform:scale(.985); }
+    .card.dark  { background:var(--card-dark-bg); color:var(--ink); }
+    .card.light { background:var(--card-light-bg); color:var(--ink); border:1.5px solid rgba(13,13,13,.08); }
+    html.dark .card.light { border-color:rgba(255,255,255,.06); }
+    html:not(.dark) .card.dark { color:#fff; }
+    html:not(.dark) .card.dark .card-name { color:#fff; }
+    html:not(.dark) .card.dark .days-num  { color:var(--accent); }
+    html.dark .card.dark .card-name { color:var(--ink); }
+    html.dark .card.dark .days-num  { color:var(--accent); }
+
+    .card.done-card { background:var(--accent) !important; color:#000 !important; border:none !important; }
+    .card.done-card .card-name,.card.done-card .days-num,.card.done-card .days-label,.card.done-card .card-tag { color:#000 !important; }
+    .card.done-card .card-bg-num { color:#000; opacity:.06; }
+    .card.done-card .prog-wrap { background:rgba(0,0,0,.15); }
+    .card.done-card .prog-fill { background:#000; }
+    .card.done-card .dot.done  { background:rgba(0,0,0,.4); }
+    .card.done-card .dot.empty { background:rgba(0,0,0,.12); }
+
+    .card-bg-num { position:absolute; font-family:'Syne',sans-serif; font-weight:800; font-size:150px; line-height:1; opacity:.05; left:-8px; bottom:-18px; pointer-events:none; user-select:none; color:var(--ink); }
+
+    .card-top  { display:flex; align-items:center; justify-content:space-between; margin-bottom:.25rem; }
+    .card-tag  { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; opacity:.4; }
+    .streak-badge { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; padding:2px 8px; border-radius:20px; }
+    html:not(.dark) .card.dark  .streak-badge { background:rgba(255,255,255,.12); color:rgba(255,255,255,.65); }
+    html:not(.dark) .card.light .streak-badge { background:rgba(13,13,13,.08); color:rgba(13,13,13,.5); }
+    html.dark .card .streak-badge { background:rgba(240,235,225,.1); color:rgba(240,235,225,.5); }
+    .card.done-card .streak-badge { background:rgba(0,0,0,.12); color:rgba(0,0,0,.55); }
+
+    .card-name   { font-family:'Syne',sans-serif; font-size:24px; font-weight:800; line-height:1.1; margin-bottom:.2rem; }
+    .card-meta   { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:1rem; }
+    .card-dosage { font-size:12px; opacity:.42; }
+    .card-note   { font-size:11px; opacity:.35; font-style:italic; }
+    .card-time-badge { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; padding:2px 8px; border-radius:20px; }
+    html:not(.dark) .card.dark  .card-time-badge { background:rgba(255,255,255,.12); color:rgba(255,255,255,.7); }
+    html:not(.dark) .card.light .card-time-badge { background:rgba(13,13,13,.08); color:rgba(13,13,13,.55); }
+    html.dark .card .card-time-badge { background:rgba(240,235,225,.1); color:rgba(240,235,225,.55); }
+    .card.done-card .card-time-badge { background:rgba(0,0,0,.12); color:rgba(0,0,0,.5); }
+
+    /* DOTS */
+    .dot-track { display:flex; gap:3px; flex-wrap:wrap; margin-bottom:.9rem; align-items:center; }
+    .dot { border-radius:50%; flex-shrink:0; }
+    .dot.sz-lg { width:7px; height:7px; }
+    .dot.sz-md { width:5px; height:5px; }
+    .dot.sz-sm { width:4px; height:4px; }
+    .dot.sz-xs { width:3px; height:3px; }
+
+    html:not(.dark) .card.dark  .dot.done      { background:var(--accent); }
+    html:not(.dark) .card.dark  .dot.empty     { background:rgba(255,255,255,.15); }
+    html:not(.dark) .card.dark  .dot.today-dot { background:rgba(255,255,255,.3); box-shadow:0 0 0 2px var(--accent); }
+    html:not(.dark) .card.light .dot.done      { background:var(--ink); }
+    html:not(.dark) .card.light .dot.empty     { background:rgba(13,13,13,.1); }
+    html:not(.dark) .card.light .dot.today-dot { background:rgba(13,13,13,.18); box-shadow:0 0 0 2px var(--ink); }
+    html.dark .card .dot.done      { background:var(--accent); }
+    html.dark .card .dot.empty     { background:rgba(240,235,225,.12); }
+    html.dark .card .dot.today-dot { background:rgba(240,235,225,.25); box-shadow:0 0 0 2px var(--accent); }
+
+    /* PROGRESS */
+    .prog-wrap { height:3px; border-radius:2px; margin-bottom:1.1rem; background:rgba(13,13,13,.1); }
+    html:not(.dark) .card.dark .prog-wrap { background:rgba(255,255,255,.12); }
+    html.dark .prog-wrap { background:rgba(240,235,225,.1); }
+    .prog-fill { height:3px; border-radius:2px; transition:width .6s cubic-bezier(.4,0,.2,1); background:var(--ink); }
+    html:not(.dark) .card.dark .prog-fill { background:var(--accent); }
+    html.dark .prog-fill { background:var(--accent); }
+
+    /* CARD BOTTOM */
+    .card-bottom  { display:flex; align-items:flex-end; justify-content:space-between; }
+    .days-num     { font-family:'Syne',sans-serif; font-size:42px; font-weight:800; line-height:1; color:var(--ink); }
+    html:not(.dark) .card.dark .days-num { color:var(--accent); }
+    html.dark .days-num { color:var(--accent); }
+    .days-label { font-size:11px; opacity:.4; margin-top:3px; }
+
+    .card-actions { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+    .take-btn { border:none; border-radius:50px; padding:.55rem 1.2rem; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .take-btn:active { transform:scale(.95); }
+    html:not(.dark) .card.dark  .take-btn       { background:var(--accent); color:#000; }
+    html:not(.dark) .card.dark  .take-btn.taken { background:rgba(255,255,255,.12); color:rgba(255,255,255,.45); cursor:default; }
+    html:not(.dark) .card.light .take-btn       { background:var(--ink); color:#fff; }
+    html:not(.dark) .card.light .take-btn.taken { background:rgba(13,13,13,.1); color:rgba(13,13,13,.35); cursor:default; }
+    html.dark .take-btn       { background:var(--accent); color:#000; }
+    html.dark .take-btn.taken { background:rgba(240,235,225,.1); color:rgba(240,235,225,.3); cursor:default; }
+    .card.done-card .take-btn { background:rgba(0,0,0,.15); color:rgba(0,0,0,.45); cursor:default; }
+
+    .undo-btn { background:none; border:none; cursor:pointer; font-size:10px; letter-spacing:.07em; opacity:.32; font-family:'Syne',sans-serif; font-weight:700; padding:0; transition:opacity .15s; text-transform:uppercase; color:inherit; }
+    .undo-btn:hover { opacity:.7; }
+
+    /* STREAK BOX */
+    .streak-box { margin-top:1rem; border-radius:var(--radius); border:1.5px solid var(--streak-border); padding:1.5rem; display:flex; align-items:center; gap:1.25rem; background:var(--streak-bg); transition:background .3s,border-color .3s; }
+    .streak-circle { width:60px; height:60px; border-radius:50%; background:var(--ink); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:background .3s; }
+    .streak-num    { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; color:var(--accent); }
+    .streak-title  { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:3px; }
+    .streak-sub    { font-size:12px; color:var(--muted); line-height:1.4; }
+
+    .reset-link { display:block; text-align:center; margin-top:2rem; font-size:11px; color:var(--muted); cursor:pointer; letter-spacing:.05em; text-decoration:none; transition:color .15s; }
+    .reset-link:hover { color:var(--accent2); }
+
+    /* ── STATS SCREEN ── */
+    .screen-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem; }
+    .screen-title  { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; letter-spacing:-.02em; }
+    .back-btn { background:var(--icon-btn-bg); border:none; border-radius:50%; width:36px; height:36px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s; flex-shrink:0; }
+    .back-btn:hover { background:var(--icon-btn-hover); }
+    .back-btn svg { width:16px; height:16px; }
+
+    .overview-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:1.5rem; }
+    .ov-tile { border-radius:18px; padding:1.25rem; }
+    .ov-tile.plain { background:var(--card-light-bg); border:1.5px solid rgba(13,13,13,.08); }
+    html.dark .ov-tile.plain { border-color:rgba(255,255,255,.06); }
+    .ov-tile.accent-tile { background:var(--accent); }
+    .ov-tile.dark-tile   { background:var(--card-dark-bg); }
+    .ov-label { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin-bottom:.4rem; }
+    .ov-tile.plain .ov-label { opacity:.4; }
+    .ov-tile.accent-tile .ov-label { color:#000; opacity:.5; }
+    html:not(.dark) .ov-tile.dark-tile .ov-label { color:rgba(255,255,255,.5); }
+    html.dark .ov-tile.dark-tile .ov-label { color:rgba(240,235,225,.4); }
+    .ov-value { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; line-height:1; }
+    .ov-tile.plain .ov-value { color:var(--ink); }
+    .ov-tile.accent-tile .ov-value { color:#000; }
+    html:not(.dark) .ov-tile.dark-tile .ov-value { color:#fff; }
+    html.dark .ov-tile.dark-tile .ov-value { color:var(--ink); }
+
+    .section-label { font-family:'Syne',sans-serif; font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); margin-bottom:.75rem; margin-top:1.5rem; }
+
+    .stat-card { background:var(--card-light-bg); border-radius:18px; padding:1.25rem; margin-bottom:10px; border:1.5px solid rgba(13,13,13,.08); }
+    html.dark .stat-card { border-color:rgba(255,255,255,.06); }
+    .stat-card-name { font-family:'Syne',sans-serif; font-size:16px; font-weight:800; margin-bottom:.75rem; }
+    .stat-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:.4rem; }
+    .stat-key { font-size:12px; color:var(--muted); }
+    .stat-val { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; }
+    .comp-bar { height:4px; border-radius:2px; background:rgba(13,13,13,.1); margin-top:.75rem; }
+    html.dark .comp-bar { background:rgba(240,235,225,.1); }
+    .comp-fill { height:4px; border-radius:2px; background:var(--accent); transition:width .6s cubic-bezier(.4,0,.2,1); }
+
+    /* NOTIF */
+    .notif-card { background:var(--card-light-bg); border-radius:18px; padding:1.25rem; border:1.5px solid rgba(13,13,13,.08); }
+    html.dark .notif-card { border-color:rgba(255,255,255,.06); }
+    .notif-row { display:flex; justify-content:space-between; align-items:center; }
+    .notif-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; }
+    .notif-sub   { font-size:12px; color:var(--muted); margin-top:3px; }
+    .toggle { position:relative; width:44px; height:24px; background:rgba(13,13,13,.12); border-radius:12px; cursor:pointer; transition:background .2s; border:none; padding:0; flex-shrink:0; }
+    html.dark .toggle { background:rgba(240,235,225,.12); }
+    .toggle.on { background:var(--accent); }
+    .toggle::after { content:''; position:absolute; width:18px; height:18px; border-radius:50%; background:#fff; top:3px; left:3px; transition:transform .2s; }
+    .toggle.on::after { transform:translateX(20px); }
+    .time-input { border:none; border-radius:10px; padding:.5rem .75rem; font-family:'Syne',sans-serif; font-size:14px; font-weight:700; background:rgba(13,13,13,.08); color:var(--ink); outline:none; margin-top:.75rem; width:100%; transition:box-shadow .15s; -webkit-appearance:none; }
+    html.dark .time-input { background:rgba(240,235,225,.08); }
+    .time-input:focus { box-shadow:0 0 0 2px var(--accent); }
+
+    /* EXPORT / IMPORT */
+    .action-row { display:flex; gap:8px; margin-top:1rem; }
+    .action-btn { flex:1; padding:.75rem; border:1.5px solid var(--add-btn-border); border-radius:14px; background:none; cursor:pointer; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); transition:all .15s; text-align:center; }
+    .action-btn:hover { border-color:var(--add-btn-hover-border); color:var(--ink); }
+
+    /* TOAST */
+    #toast { position:fixed; bottom:2rem; left:50%; transform:translateX(-50%) translateY(80px); background:var(--ink); color:var(--paper); font-family:'Syne',sans-serif; font-size:12px; font-weight:700; letter-spacing:.05em; padding:.65rem 1.25rem; border-radius:50px; z-index:999; transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .3s; opacity:0; pointer-events:none; white-space:nowrap; }
+    #toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
+
+    /* EMPTY STATE */
+    .empty-state { text-align:center; padding:3rem 1rem; color:var(--muted); font-size:13px; line-height:1.6; }
+    .empty-icon  { font-size:40px; display:block; margin-bottom:1rem; }
+
+    @keyframes pop     { 0%{transform:scale(1)} 40%{transform:scale(1.04)} 100%{transform:scale(1)} }
+    @keyframes fadeIn  { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+    .pop      { animation:pop    .25s ease; }
+    .fade-in  { animation:fadeIn .3s ease both; }
+
+    /* ── TEETH ── */
+    .tooth-card { border-radius:var(--radius); padding:1.75rem; background:var(--card-dark-bg); position:relative; overflow:hidden; transition:background .3s,box-shadow .4s; margin-bottom:10px; color:#fff; }
+    html.dark .tooth-card { color:var(--ink); }
+    .tooth-card.critical { box-shadow:0 0 0 2px #FF3B30,0 8px 28px rgba(255,59,48,.22); }
+
+    .tooth-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; }
+    .tooth-card-title  { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; opacity:.4; }
+    .tooth-health-label { font-family:'Syne',sans-serif; font-size:11px; font-weight:700; opacity:.6; }
+
+    .tooth-svg-wrap { display:flex; justify-content:center; margin-bottom:.65rem; }
+    .tooth-svg { width:72px; height:auto; }
+
+    @keyframes toothBreathe { 0%,100%{transform:scale(1)} 50%{transform:scale(1.03)} }
+    @keyframes toothThrob   { 0%,100%{transform:scale(1);filter:drop-shadow(0 0 5px rgba(255,59,48,.35))} 50%{transform:scale(1.06);filter:drop-shadow(0 0 14px rgba(255,59,48,.75))} }
+    @keyframes toothSpark   { 0%{filter:brightness(1);transform:scale(1)} 28%{filter:brightness(2.6);transform:scale(1.1)} 100%{filter:brightness(1);transform:scale(1)} }
+    .tooth-svg.anim-breathe { animation:toothBreathe 3.5s ease-in-out infinite; }
+    .tooth-svg.anim-throb   { animation:toothThrob   1.3s ease-in-out infinite; }
+    .tooth-svg.anim-spark   { animation:toothSpark   .55s ease-out both; }
+
+    .tooth-score-center { display:flex; align-items:baseline; justify-content:center; gap:4px; margin-bottom:.2rem; }
+    .tooth-health-score { font-family:'Syne',sans-serif; font-size:42px; font-weight:800; line-height:1; color:var(--accent); }
+    .tooth-score-pct    { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:var(--accent); opacity:.55; }
+
+    .plaque-clock { text-align:center; font-size:12px; margin-bottom:1.1rem; opacity:.45; transition:color .3s; }
+    .plaque-clock.warning { opacity:1; color:#FF9500 !important; }
+    .plaque-clock.danger  { opacity:1; color:#FF3B30 !important; font-weight:700; font-family:'Syne',sans-serif; }
+
+    .tooth-hbar-wrap { height:3px; border-radius:2px; margin-bottom:1.25rem; background:rgba(255,255,255,.1); }
+    html.dark .tooth-hbar-wrap { background:rgba(240,235,225,.1); }
+    .tooth-hbar-fill { height:3px; border-radius:2px; transition:width .7s cubic-bezier(.4,0,.2,1),background .5s; }
+
+    .tooth-brush-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:1.1rem; }
+    .brush-btn { padding:.65rem; border:none; border-radius:12px; font-family:'Syne',sans-serif; font-size:12px; font-weight:700; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; gap:6px; letter-spacing:.04em; background:rgba(255,255,255,.1); color:rgba(255,255,255,.55); }
+    html.dark .brush-btn { background:rgba(240,235,225,.08); color:rgba(240,235,225,.45); }
+    .brush-btn:active { transform:scale(.95); }
+    .brush-btn.done { background:var(--accent) !important; color:#000 !important; cursor:default; }
+    .brush-btn.done:active { transform:none; }
+    .brush-btn.disabled { opacity:.28; cursor:not-allowed; font-size:11px; letter-spacing:.02em; }
+    .brush-btn.disabled:active { transform:none; }
+    .brush-btn.extra-btn { grid-column:1/-1; }
+    html:not(.dark) .brush-btn.extra-btn       { background:rgba(255,215,0,.1);  color:rgba(255,215,0,.7); }
+    html.dark       .brush-btn.extra-btn       { background:rgba(255,215,0,.08); color:rgba(255,215,0,.6); }
+    .brush-btn.extra-btn.done { background:linear-gradient(135deg,#FFD700,#FFA500) !important; color:#000 !important; }
+    html:not(.dark) .tooth-dot.extra-done  { background:#FFD700; }
+    html:not(.dark) .tooth-dot.extra-empty { background:rgba(255,215,0,.14); }
+    html.dark       .tooth-dot.extra-done  { background:#FFD700; }
+    html.dark       .tooth-dot.extra-empty { background:rgba(255,215,0,.1); }
+
+    .tooth-history-dots { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; margin-bottom:1.1rem; }
+    .tooth-day-pair  { display:flex; flex-direction:column; gap:2px; align-items:center; }
+    .tooth-dot       { width:5px; height:5px; border-radius:50%; transition:background .3s; }
+    html:not(.dark) .tooth-dot.done  { background:var(--accent); }
+    html:not(.dark) .tooth-dot.empty { background:rgba(255,255,255,.14); }
+    html:not(.dark) .tooth-dot.today { background:rgba(255,255,255,.22); box-shadow:0 0 0 2px var(--accent); }
+    html.dark .tooth-dot.done  { background:var(--accent); }
+    html.dark .tooth-dot.empty { background:rgba(240,235,225,.1); }
+    html.dark .tooth-dot.today { background:rgba(240,235,225,.2); box-shadow:0 0 0 2px var(--accent); }
+
+    .weekly-grade { display:flex; align-items:center; gap:.9rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,.08); }
+    html.dark .weekly-grade { border-top-color:rgba(240,235,225,.07); }
+    .grade-circle { width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif; font-size:19px; font-weight:800; flex-shrink:0; color:#000; }
+    .grade-a { background:var(--accent); }
+    .grade-b { background:#90EE90; }
+    .grade-c { background:#FFD700; }
+    .grade-d { background:#FF9500; }
+    .grade-f { background:#FF3B30; color:#fff; }
+    .grade-title { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; margin-bottom:3px; color:rgba(255,255,255,.8); }
+    html.dark .grade-title { color:rgba(240,235,225,.8); }
+    .grade-sub { font-size:12px; color:rgba(255,255,255,.42); }
+    html.dark .grade-sub { color:rgba(240,235,225,.4); }
+  </style>
+</head>
+<body>
+
+<!-- ══ SETUP ══ -->
+<div class="screen active" id="screenSetup">
+  <div class="setup-eyebrow">خطوة واحدة</div>
+  <div class="setup-heading">أضف<br/>أدويتك</div>
+  <p class="setup-sub">سجّل كل دواء مرة واحدة،<br/>وبعدها كل يوم بضغطة.</p>
+  <div class="med-rows" id="medRows"></div>
+  <button class="add-med-btn" onclick="addMedRow()">+ أضف دواء</button>
+  <button class="start-btn" onclick="startApp()">ابدأ التتبع ←</button>
+  <div class="err-msg" id="errMsg"></div>
+  <a class="reset-link" style="margin-top:.25rem" onclick="skipMeds()">تخطّ — سأضيف الأدوية لاحقاً</a>
+</div>
+
+<!-- ══ HOME ══ -->
+<div class="screen" id="screenHome">
+  <div class="header">
+    <div class="header-title">دوائي<br/>اليوم</div>
+    <div class="header-right">
+      <div class="header-btns">
+        <button class="icon-btn" onclick="toggleTheme()" title="تغيير المظهر">
+          <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" onclick="showStats()" title="الإحصائيات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+        </button>
+        <button class="icon-btn" onclick="goSetup()" title="الإعدادات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="header-date" id="dateDisplay"></div>
+    </div>
+  </div>
+  <div class="cards-list" id="cardsList"></div>
+
+  <!-- ══ TEETH ══ -->
+  <div id="teethSection">
+    <div class="tooth-card" id="toothCard">
+      <div class="tooth-card-header">
+        <div class="tooth-card-title">أسنانك</div>
+        <div class="tooth-health-label" id="toothHealthLabel">جارٍ التحميل</div>
+      </div>
+      <div class="tooth-svg-wrap">
+        <svg viewBox="0 0 60 66" class="tooth-svg" id="toothSvg">
+          <rect x="3" y="2" width="54" height="38" rx="13" class="tooth-fill" fill="#F0EBE0"/>
+          <rect x="7" y="32" width="20" height="30" rx="9" class="tooth-fill" fill="#F0EBE0"/>
+          <rect x="33" y="32" width="20" height="30" rx="9" class="tooth-fill" fill="#F0EBE0"/>
+          <rect x="22" y="32" width="16" height="12" class="tooth-fill" fill="#F0EBE0"/>
+          <ellipse cx="19" cy="16" rx="7" ry="11" fill="rgba(255,255,255,0.22)" transform="rotate(-12,19,16)"/>
+          <circle id="cavitySpot" cx="38" cy="22" r="0" fill="#2a0800" opacity="0.9"/>
+        </svg>
+      </div>
+      <div class="tooth-score-center">
+        <span class="tooth-health-score" id="toothHealthScore">—</span>
+        <span class="tooth-score-pct">%</span>
+      </div>
+      <div class="plaque-clock" id="plaqueClock">...</div>
+      <div class="tooth-hbar-wrap">
+        <div class="tooth-hbar-fill" id="toothHbarFill" style="width:0%"></div>
+      </div>
+      <div class="tooth-brush-row">
+        <button class="brush-btn" id="btnMorning" onclick="brush('morning')">🌅 صباحي</button>
+        <button class="brush-btn" id="btnEvening" onclick="brush('evening')">🌙 مسائي</button>
+        <button class="brush-btn extra-btn" id="btnExtra" onclick="brush('extra')">⭐ تنظيف إضافي — نقاط مضاعفة</button>
+      </div>
+      <div class="tooth-history-dots" id="toothHistory"></div>
+      <div class="weekly-grade" id="weeklyGrade"></div>
+    </div>
+  </div>
+
+  <div class="streak-box">
+    <div class="streak-circle"><span class="streak-num" id="streakNum">0</span></div>
+    <div>
+      <div class="streak-title">أيام متواصلة</div>
+      <div class="streak-sub" id="streakSub">كل ما زادت الأيام، كلما تحسّن التزامك</div>
+    </div>
+  </div>
+  <a class="reset-link" onclick="resetAll()">↺ إعادة البداية من الصفر</a>
+</div>
+
+<!-- ══ STATS ══ -->
+<div class="screen" id="screenStats">
+  <div class="screen-header">
+    <div class="screen-title">إحصائياتك</div>
+    <button class="back-btn" onclick="showHome()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+  <div class="section-label">تفاصيل كل دواء</div>
+  <div id="statsList"></div>
+  <div class="section-label">التذكير اليومي</div>
+  <div class="notif-card">
+    <div class="notif-row">
+      <div>
+        <div class="notif-title">تذكير يومي</div>
+        <div class="notif-sub" id="notifSub">تلقّ إشعاراً يومياً لأخذ دوائك</div>
+      </div>
+      <button class="toggle" id="notifToggle" onclick="toggleNotif()"></button>
+    </div>
+  </div>
+  <div class="section-label">تذكير الأسنان</div>
+  <div class="notif-card">
+    <div class="notif-row">
+      <div>
+        <div class="notif-title">تنظيف الأسنان</div>
+        <div class="notif-sub" id="teethNotifSub">حدد متى تبدأ كل جلسة حسب جدولك اليومي</div>
+      </div>
+      <button class="toggle" id="teethNotifToggle" onclick="toggleTeethNotif()"></button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:.75rem">
+      <div>
+        <div style="font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">🌅 الصباح</div>
+        <input type="time" class="time-input" id="morningTimeInput" onchange="saveTeethSettings()" />
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">⭐ الإضافي</div>
+        <input type="time" class="time-input" id="extraTimeInput" onchange="saveTeethSettings()" />
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">🌙 المساء</div>
+        <input type="time" class="time-input" id="eveningTimeInput" onchange="saveTeethSettings()" />
+      </div>
+    </div>
+  </div>
+  <div class="section-label">البيانات</div>
+  <div class="action-row">
+    <button class="action-btn" onclick="exportData()">↓ تصدير النسخة الاحتياطية</button>
+    <label class="action-btn">↑ استيراد
+      <input type="file" accept=".json" style="display:none" onchange="importData(event)" />
+    </label>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const KEY        = 'dawai_v5';
+  const THEME_KEY  = 'dawai_theme';
+  const NOTIF_KEY  = 'dawai_notif';
+  const NTIME_KEY  = 'dawai_ntime';
+
+  /* ── PWA manifest ── */
+  try {
+    const m = { name:'دوائي - متتبع الأدوية', short_name:'دوائي', start_url:'.', display:'standalone', background_color:'#F5F0E8', theme_color:'#0D0D0D',
+      icons:[{ src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%230D0D0D'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='300' fill='%23C8FF00'%3E%F0%9F%92%8A%3C/text%3E%3C/svg%3E", sizes:'512x512', type:'image/svg+xml' }] };
+    document.getElementById('pwaManifest').href = URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+  } catch(e){}
+
+  /* ── theme ── */
+  function applyTheme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    document.getElementById('iconSun').style.display  = dark ? 'block' : 'none';
+    document.getElementById('iconMoon').style.display = dark ? 'none'  : 'block';
+    const mt = document.getElementById('metaTheme');
+    if (mt) mt.content = dark ? '#131210' : '#F5F0E8';
+  }
+  function toggleTheme() {
+    const d = !document.documentElement.classList.contains('dark');
+    localStorage.setItem(THEME_KEY, d ? 'dark' : 'light');
+    applyTheme(d);
+  }
+  function initTheme() {
+    const s = localStorage.getItem(THEME_KEY);
+    applyTheme(s ? s === 'dark' : window.matchMedia('(prefers-color-scheme:dark)').matches);
+  }
+
+  /* ── data ── */
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ return null; } }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch(e){} }
+  function todayKey() { return new Date().toISOString().slice(0,10); }
+
+  /* ── init ── */
+  function init() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(() => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (localStorage.getItem(TNOTIF_KEY) === 'on') scheduleTeethNotifs();
+        });
+      }).catch(()=>{});
+    }
+    initTheme();
+    initNotifSchedule();
+    initTeethNotifs();
+    const data = load();
+    if (data && data.meds) showHome();
+    else { addMedRow(); showSetup(); }
+  }
+
+  /* ── screens ── */
+  function showScreen(id) {
+    ['screenSetup','screenHome','screenStats'].forEach(s => document.getElementById(s).classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+  function showSetup() { showScreen('screenSetup'); }
+  function showHome()  { showScreen('screenHome'); setDate(); render(); renderTeeth(); startTeethClock(); }
+  function showStats() { showScreen('screenStats'); renderStats(); }
+  function goSetup() {
+    const data = load();
+    document.getElementById('medRows').innerHTML = '';
+    _uid = 0; rowCount = 0;
+    if (data && data.meds) data.meds.forEach(m => addMedRow(m.name, m.total, m.dosage, m.note, m.time));
+    if (rowCount === 0) addMedRow();
+    showSetup();
+  }
+
+  /* ── setup rows ── */
+  let rowCount = 0, _uid = 0;
+
+  function addMedRow(name, total, dosage, note, time) {
+    rowCount++; _uid++;
+    const id  = 'row_' + _uid;
+    const idx = rowCount;
+    const div = document.createElement('div');
+    div.className = 'med-row';
+    div.id = id;
+    div.innerHTML = `
+      <div class="med-row-label">
+        <span>دواء ${idx}</span>
+        <button class="remove-btn" onclick="removeRow('${id}')">✕</button>
+      </div>
+      <div class="med-row-fields">
+        <div class="field"><label>اسم الدواء</label>
+          <input type="text" class="med-name" placeholder="مثال: أوميبرازول" maxlength="40" value="${esc(name||'')}" /></div>
+        <div class="field"><label>الأيام</label>
+          <input type="number" class="med-total" placeholder="30" min="1" max="9999" value="${total||''}" /></div>
+        <div class="field"><label>الوقت</label>
+          <input type="time" class="med-time" value="${time||''}" /></div>
+      </div>
+      <div class="med-row-fields-2">
+        <div class="field"><label>الجرعة (اختياري)</label>
+          <input type="text" class="med-dosage" placeholder="مثال: حبة واحدة صباحاً" maxlength="60" value="${esc(dosage||'')}" /></div>
+        <div class="field"><label>ملاحظة (اختياري)</label>
+          <input type="text" class="med-note" placeholder="مثال: بعد الأكل — الساعة 8 صباحاً" maxlength="80" value="${esc(note||'')}" /></div>
+      </div>`;
+    document.getElementById('medRows').appendChild(div);
+  }
+
+  function removeRow(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+    reNum();
+  }
+  function reNum() {
+    rowCount = 0;
+    document.querySelectorAll('.med-row').forEach((r, i) => {
+      rowCount++;
+      const lbl = r.querySelector('.med-row-label span');
+      if (lbl) lbl.textContent = 'دواء ' + (i + 1);
+    });
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  /* ── startApp ── */
+  function startApp() {
+    const rows = document.querySelectorAll('.med-row');
+    const err  = document.getElementById('errMsg');
+    if (!rows.length) { err.textContent = 'أضف دواءاً واحداً على الأقل'; return; }
+    const old = (load() || {}).meds || [];
+    const meds = [];
+    for (let i = 0; i < rows.length; i++) {
+      const name   = rows[i].querySelector('.med-name').value.trim();
+      const total  = parseInt(rows[i].querySelector('.med-total').value);
+      const dosage = rows[i].querySelector('.med-dosage').value.trim();
+      const note   = rows[i].querySelector('.med-note').value.trim();
+      const time   = rows[i].querySelector('.med-time').value;
+      if (!name)              { err.textContent = `أدخل اسم الدواء ${i+1}`; return; }
+      if (!total || total < 1){ err.textContent = `أدخل عدد أيام الدواء ${i+1}`; return; }
+      const prev = old.find(m => m.name === name);
+      meds.push({ name, total, dosage, note, time, days: prev ? prev.days : {} });
+    }
+    err.textContent = '';
+    save({ meds });
+    showHome();
+    toast('تم الحفظ ✓');
+  }
+
+  /* ── dots ── */
+  function buildDots(container, days, total) {
+    container.innerHTML = '';
+    const count = Object.keys(days).filter(k => days[k]).length;
+    const show  = Math.min(total, 120);
+    const sz    = show <= 42 ? 'sz-lg' : show <= 70 ? 'sz-md' : show <= 90 ? 'sz-sm' : 'sz-xs';
+    for (let i = 0; i < show; i++) {
+      const d = document.createElement('div');
+      const cls = i < count ? 'done' : (i === count && count < total) ? 'today-dot' : 'empty';
+      d.className = `dot ${sz} ${cls}`;
+      container.appendChild(d);
+    }
+    if (total > 120) {
+      const more = document.createElement('span');
+      more.style.cssText = 'font-size:9px;opacity:.3;align-self:center;font-family:Syne,sans-serif;';
+      more.textContent = `+${total - 120}`;
+      container.appendChild(more);
+    }
+  }
+
+  /* ── streak ── */
+  function calcStreak(days) {
+    const keys = Object.keys(days).filter(k => days[k]).sort().reverse();
+    if (!keys.length) return 0;
+    let s = 0;
+    let exp = new Date(); exp.setHours(0,0,0,0);
+    for (const k of keys) {
+      const d = new Date(k); d.setHours(0,0,0,0);
+      if (Math.round((exp - d) / 86400000) <= 1) { s++; exp = d; } else break;
+    }
+    return s;
+  }
+  function longestStreak(days) {
+    const keys = Object.keys(days).filter(k => days[k]).sort();
+    if (!keys.length) return 0;
+    let best = 1, cur = 1;
+    for (let i = 1; i < keys.length; i++) {
+      const diff = Math.round((new Date(keys[i]) - new Date(keys[i-1])) / 86400000);
+      cur = diff === 1 ? cur + 1 : 1;
+      best = Math.max(best, cur);
+    }
+    return best;
+  }
+
+  /* ── render home ── */
+  function render() {
+    const data = load();
+    if (!data || !data.meds) return;
+    const today = todayKey();
+    const list  = document.getElementById('cardsList');
+    list.innerHTML = '';
+
+    if (!data.meds.length) {
+      list.innerHTML = '<div class="empty-state"><span class="empty-icon">💊</span>لا توجد أدوية. أضف دواءاً من الإعدادات.</div>';
+    }
+
+    data.meds.forEach((med, idx) => {
+      const count  = Object.keys(med.days).filter(k => med.days[k]).length;
+      const isDone = count >= med.total;
+      const rem    = Math.max(0, med.total - count);
+      const pct    = Math.min(100, Math.round(count / med.total * 100));
+      const taken  = med.days[today] === true;
+      const streak = calcStreak(med.days);
+      const isDark = idx % 2 === 0;
+
+      const card = document.createElement('div');
+      card.className = `card fade-in ${isDone ? 'done-card' : isDark ? 'dark' : 'light'}`;
+      card.id = 'card_' + idx;
+      card.style.animationDelay = (idx * 0.04) + 's';
+
+      const timeBadge = med.time ? `<span class="card-time-badge">⏰ ${med.time}</span>` : '';
+      const badge     = [streak > 0 ? `<span class="streak-badge">${streak} 🔥</span>` : '', timeBadge].filter(Boolean).join(' ');
+      const metaParts = [
+        med.dosage ? `<span class="card-dosage">${esc(med.dosage)}</span>` : '',
+        med.note   ? `<span class="card-note">${esc(med.note)}</span>`     : '',
+      ].filter(Boolean);
+      const metaLn    = metaParts.length ? `<div class="card-meta">${metaParts.join('<span style="opacity:.2">·</span>')}</div>` : '';
+
+      let actions = '';
+      if (isDone) {
+        actions = `<button class="take-btn taken">✓ اكتملت</button>`;
+      } else if (taken) {
+        actions = `<div class="card-actions">
+          <button class="take-btn taken">✓ تم اليوم</button>
+          <button class="undo-btn" onclick="untake(${idx})">↩ تراجع</button>
+        </div>`;
+      } else {
+        actions = `<button class="take-btn" onclick="take(${idx})">أخذته ✓</button>`;
+      }
+
+      card.innerHTML = `
+        <div class="card-bg-num">${med.total}</div>
+        <div class="card-top">
+          <div class="card-tag">دواء ${idx + 1}</div>
+          ${badge}
+        </div>
+        <div class="card-name">${esc(med.name)}</div>
+        ${metaLn}
+        <div class="dot-track" id="dots_${idx}"></div>
+        <div class="prog-wrap"><div class="prog-fill" style="width:${pct}%"></div></div>
+        <div class="card-bottom">
+          <div>
+            <div class="days-num">${isDone ? '✓' : rem}</div>
+            <div class="days-label">${isDone ? 'اكتملت الدورة!' : 'يوم متبقي'}</div>
+          </div>
+          ${actions}
+        </div>`;
+      list.appendChild(card);
+      buildDots(card.querySelector('#dots_' + idx), med.days, med.total);
+    });
+
+    const active  = data.meds.filter(m => Object.keys(m.days).filter(k=>m.days[k]).length < m.total);
+    const streaks = active.map(m => calcStreak(m.days));
+    document.getElementById('streakNum').textContent = streaks.length ? Math.min(...streaks) : 0;
+    const takenToday = data.meds.filter(m => m.days[today]).length;
+    const pending    = active.filter(m => !m.days[today]).length;
+    document.getElementById('streakSub').textContent =
+      active.length === 0    ? 'جميع الدورات اكتملت 🎉' :
+      pending === 0          ? 'أخذت جميع أدويتك اليوم ✓' :
+      `${takenToday} من ${data.meds.length} دواء اليوم`;
+  }
+
+  /* ── take / untake ── */
+  function take(idx) {
+    const data = load(); if (!data) return;
+    const today = todayKey();
+    if (data.meds[idx].days[today]) return;
+    data.meds[idx].days[today] = true;
+    save(data); render();
+    const card = document.getElementById('card_' + idx);
+    if (card) { card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); }
+    toast('تم التسجيل ✓');
+  }
+  function untake(idx) {
+    const data = load(); if (!data) return;
+    delete data.meds[idx].days[todayKey()];
+    save(data); render();
+    toast('تم التراجع');
+  }
+
+  /* ── stats ── */
+  function renderStats() {
+    const data = load();
+    const grid = document.getElementById('overviewGrid');
+    const list = document.getElementById('statsList');
+    grid.innerHTML = ''; list.innerHTML = '';
+
+    if (!data || !data.meds || !data.meds.length) {
+      list.innerHTML = '<div class="empty-state"><span class="empty-icon">📊</span>لا توجد بيانات بعد.</div>';
+    } else {
+      const today       = todayKey();
+      const totalTaken  = data.meds.reduce((a,m) => a + Object.keys(m.days).filter(k=>m.days[k]).length, 0);
+      const totalDays   = data.meds.reduce((a,m) => a + m.total, 0);
+      const compliance  = totalDays > 0 ? Math.round(totalTaken / totalDays * 100) : 0;
+      const active      = data.meds.filter(m => Object.keys(m.days).filter(k=>m.days[k]).length < m.total);
+      const streaks     = active.map(m => calcStreak(m.days));
+      const minStreak   = streaks.length ? Math.min(...streaks) : 0;
+
+      [
+        { label:'الالتزام',       value: compliance + '%', cls:'accent-tile' },
+        { label:'أيام متواصلة',   value: minStreak,        cls:'dark-tile'  },
+        { label:'جرعات مأخوذة',   value: totalTaken,       cls:'plain'      },
+        { label:'إجمالي الأدوية', value: data.meds.length, cls:'plain'      },
+      ].forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'ov-tile ' + t.cls;
+        el.innerHTML = `<div class="ov-label">${t.label}</div><div class="ov-value">${t.value}</div>`;
+        grid.appendChild(el);
+      });
+
+      data.meds.forEach(med => {
+        const count  = Object.keys(med.days).filter(k => med.days[k]).length;
+        const comp   = med.total > 0 ? Math.round(count / med.total * 100) : 0;
+        const streak = calcStreak(med.days);
+        const lStr   = longestStreak(med.days);
+        const rem    = Math.max(0, med.total - count);
+        const el = document.createElement('div');
+        el.className = 'stat-card';
+        el.innerHTML = `
+          <div class="stat-card-name">${esc(med.name)}</div>
+          ${med.dosage ? `<div class="stat-key" style="margin-bottom:.65rem">${esc(med.dosage)}</div>` : ''}
+          <div class="stat-row"><span class="stat-key">الجرعات المأخوذة</span><span class="stat-val">${count} / ${med.total}</span></div>
+          <div class="stat-row"><span class="stat-key">الأيام المتبقية</span><span class="stat-val">${rem}</span></div>
+          <div class="stat-row"><span class="stat-key">السلسلة الحالية</span><span class="stat-val">${streak} 🔥</span></div>
+          <div class="stat-row"><span class="stat-key">أطول سلسلة</span><span class="stat-val">${lStr}</span></div>
+          <div class="stat-row"><span class="stat-key">نسبة الالتزام</span><span class="stat-val">${comp}%</span></div>
+          <div class="comp-bar"><div class="comp-fill" style="width:${comp}%"></div></div>`;
+        list.appendChild(el);
+      });
+    }
+
+    document.getElementById('notifToggle').classList.toggle('on', localStorage.getItem(NOTIF_KEY) === 'on');
+    updateNotifSub();
+    const tnt = document.getElementById('teethNotifToggle');
+    if (tnt) tnt.classList.toggle('on', localStorage.getItem(TNOTIF_KEY) === 'on');
+    const td = loadTeeth();
+    const mi2 = document.getElementById('morningTimeInput');
+    const ei2 = document.getElementById('extraTimeInput');
+    const vi2 = document.getElementById('eveningTimeInput');
+    if (mi2) mi2.value = td.morningTime || '07:30';
+    if (ei2) ei2.value = td.extraTime   || '13:00';
+    if (vi2) vi2.value = td.eveningTime || '22:00';
+    updateTeethNotifSub();
+  }
+
+  /* ── notifications ── */
+  let _notifTimers = [];
+  function clearAllNotifTimers() { _notifTimers.forEach(t => clearTimeout(t)); _notifTimers = []; }
+
+  function initNotifSchedule() {
+    if (localStorage.getItem(NOTIF_KEY) === 'on') scheduleAllNotifs();
+  }
+  function scheduleAllNotifs() {
+    clearAllNotifTimers();
+    const data = load(); if (!data || !data.meds) return;
+    data.meds.forEach(med => {
+      if (!med.time) return;
+      const [hh, mm] = med.time.split(':').map(Number);
+      const now  = new Date();
+      const fire = new Date(); fire.setHours(hh, mm, 0, 0);
+      if (fire <= now) fire.setDate(fire.getDate() + 1);
+      const t = setTimeout(() => { fireMedNotif(med.name); scheduleAllNotifs(); }, fire - now);
+      _notifTimers.push(t);
+    });
+  }
+  function fireMedNotif(medName) {
+    if (Notification.permission !== 'granted') return;
+    const data = load(); if (!data) return;
+    const today = todayKey();
+    const med = data.meds.find(m => m.name === medName);
+    if (!med || med.days[today] || Object.keys(med.days).filter(k=>med.days[k]).length >= med.total) return;
+    new Notification('دوائي 💊', { body: 'حان وقت: ' + medName });
+  }
+  function toggleNotif() {
+    const toggle = document.getElementById('notifToggle');
+    const isOn   = toggle.classList.contains('on');
+    if (!isOn) {
+      if (!('Notification' in window)) { toast('المتصفح لا يدعم الإشعارات'); return; }
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') {
+          toggle.classList.add('on');
+          localStorage.setItem(NOTIF_KEY, 'on');
+          scheduleAllNotifs(); updateNotifSub();
+          toast('تم تفعيل التذكير ✓');
+        } else {
+          toast('لم يُسمح بالإشعارات');
+        }
+      });
+    } else {
+      toggle.classList.remove('on');
+      localStorage.setItem(NOTIF_KEY, 'off');
+      clearAllNotifTimers(); updateNotifSub();
+      toast('تم إيقاف التذكير');
+    }
+  }
+  function updateNotifSub() {
+    const el = document.getElementById('notifSub'); if (!el) return;
+    const on = localStorage.getItem(NOTIF_KEY) === 'on';
+    const data = load();
+    const withTime = data && data.meds ? data.meds.filter(m => m.time).length : 0;
+    el.textContent = on
+      ? (withTime ? `تذكير فعّال لـ ${withTime} دواء حسب وقته` : 'فعّال — أضف وقتاً لكل دواء من الإعدادات')
+      : 'تلقّ إشعاراً عند حلول وقت كل دواء';
+  }
+
+  /* ── export / import ── */
+  function exportData() {
+    const data = load();
+    if (!data) { toast('لا توجد بيانات للتصدير'); return; }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = Object.assign(document.createElement('a'), { href:url, download:`dawai-${todayKey()}.json` });
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url); toast('تم التصدير ✓');
+  }
+  function importData(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!Array.isArray(data.meds)) throw 0;
+        if (!confirm('هل تريد استبدال بياناتك الحالية بالملف المستورد؟')) return;
+        save(data); renderStats(); toast('تم الاستيراد ✓');
+      } catch { toast('ملف غير صالح'); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  }
+
+  /* ── toast ── */
+  let _toastT;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(_toastT);
+    _toastT = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  /* ── reset ── */
+  function skipMeds() {
+    save({ meds: [] });
+    showHome();
+  }
+
+  function resetAll() {
+    if (!confirm('هل تريد مسح كل شيء والبدء من الصفر؟')) return;
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(TEETH_KEY);
+    document.getElementById('medRows').innerHTML = '';
+    rowCount = 0; _uid = 0;
+    addMedRow(); showSetup();
+  }
+
+  /* ── date ── */
+  function setDate() {
+    const now    = new Date();
+    const days   = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    document.getElementById('dateDisplay').innerHTML =
+      `<strong>${days[now.getDay()]}</strong>${now.getDate()} ${months[now.getMonth()]}`;
+  }
+
+  /* ── TEETH ── */
+  const TEETH_KEY = 'dawai_teeth_v1';
+
+  function loadTeeth() {
+    try { return JSON.parse(localStorage.getItem(TEETH_KEY)) || { sessions:{}, lastBrush:null }; }
+    catch(e) { return { sessions:{}, lastBrush:null }; }
+  }
+  function saveTeeth(d) { try { localStorage.setItem(TEETH_KEY, JSON.stringify(d)); } catch(e){} }
+
+  function calcToothHealth(teeth) {
+    if (!teeth.lastBrush) return 35;
+    return Math.max(0, Math.round(100 - (Date.now() - teeth.lastBrush) / 3600000 * 2));
+  }
+
+  function toothFillColor(h) {
+    if (h >= 80) return '#F0EBE0';
+    if (h >= 60) return '#E8D595';
+    if (h >= 40) return '#C8A030';
+    if (h >= 20) return '#8B5E18';
+    return '#5A3008';
+  }
+
+  function healthBarColor(h) {
+    if (h >= 70) return '#C8FF00';
+    if (h >= 50) return '#FFD700';
+    if (h >= 30) return '#FF9500';
+    return '#FF3B30';
+  }
+
+  function healthLabel(h, allThree) {
+    if (allThree)  return '⭐ يوم مثالي — ثلاث مرات!';
+    if (h >= 80) return 'أسنانك نظيفة ✓';
+    if (h >= 60) return 'تراكم خفيف';
+    if (h >= 40) return 'تحتاج تنظيفاً';
+    if (h >= 20) return '⚠ جراثيم تتراكم';
+    return '🚨 خطر: نخر مبكر';
+  }
+
+  function timeSince(ts) {
+    if (!ts) return 'لم تنظّف بعد';
+    const m = Math.floor((Date.now() - ts) / 60000);
+    if (m < 1)  return 'الآن';
+    if (m < 60) return `منذ ${m} دقيقة`;
+    const h = Math.floor(m / 60), rm = m % 60;
+    if (h < 24) return rm ? `منذ ${h} س ${rm} د` : `منذ ${h} ساعة`;
+    return `منذ ${Math.floor(h / 24)} يوم`;
+  }
+
+  function weeklyGrade(sessions) {
+    let done = 0, perfect = 0;
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const s = sessions[d.toISOString().slice(0,10)] || {};
+      if (s.morning) done++;
+      if (s.evening) done++;
+      if (s.morning && s.evening && s.extra) perfect++;
+    }
+    const p = done / 14 * 100;
+    const perfTxt = perfect ? ` · ${perfect} أيام مثالية ⭐` : '';
+    if (p >= 90) return { g: perfect >= 5 ? '⭐' : 'A', cls:'grade-a', s: perfect >= 5 ? `${perfect} أيام مثالية هذا الأسبوع!` : 'أسنانك ممتازة — واصل هكذا!' + perfTxt };
+    if (p >= 70) return { g:'B', cls:'grade-b', s:'جيد جداً، تحتاج انتظاماً أكثر' + perfTxt };
+    if (p >= 50) return { g:'C', cls:'grade-c', s:'يمكنك التحسين بجهد بسيط' + perfTxt };
+    if (p >= 30) return { g:'D', cls:'grade-d', s:'أسنانك في خطر حقيقي' };
+    return { g:'F', cls:'grade-f', s:'احجز موعداً عند الطبيب الآن!' };
+  }
+
+  function brush(slot) {
+    const teeth = loadTeeth();
+    if (getSlotStatus(slot, teeth) !== 'open') return;
+    const today = todayKey();
+    if (!teeth.sessions[today]) teeth.sessions[today] = {};
+    if (teeth.sessions[today][slot]) return;
+    teeth.sessions[today][slot] = true;
+    teeth.lastBrush = Date.now();
+    saveTeeth(teeth);
+    const svg = document.getElementById('toothSvg');
+    if (svg) {
+      svg.classList.remove('anim-breathe','anim-throb','anim-spark');
+      void svg.offsetWidth;
+      svg.classList.add('anim-spark');
+      setTimeout(renderTeeth, 650);
+    } else { renderTeeth(); }
+    toast('تم التسجيل ✓');
+  }
+
+  function renderTeeth() {
+    const teeth  = loadTeeth();
+    const today  = todayKey();
+    const health = calcToothHealth(teeth);
+    const sess   = teeth.sessions[today] || {};
+
+    document.querySelectorAll('.tooth-fill').forEach(el => el.setAttribute('fill', toothFillColor(health)));
+
+    const cav = document.getElementById('cavitySpot');
+    if (cav) cav.setAttribute('r', health < 40 ? Math.round((40 - health) / 40 * 7) : 0);
+
+    const svg = document.getElementById('toothSvg');
+    if (svg && !svg.classList.contains('anim-spark')) {
+      svg.classList.remove('anim-breathe','anim-throb');
+      if (health >= 70)     svg.classList.add('anim-breathe');
+      else if (health < 30) svg.classList.add('anim-throb');
+    }
+
+    const allThree = !!(sess.morning && sess.evening && sess.extra);
+    const lbl = document.getElementById('toothHealthLabel');
+    if (lbl) lbl.textContent = healthLabel(health, allThree);
+
+    const score = document.getElementById('toothHealthScore');
+    if (score) score.textContent = health;
+
+    const bar = document.getElementById('toothHbarFill');
+    if (bar) { bar.style.width = health + '%'; bar.style.background = healthBarColor(health); }
+
+    const clk = document.getElementById('plaqueClock');
+    if (clk) {
+      clk.textContent = timeSince(teeth.lastBrush);
+      clk.className = 'plaque-clock';
+      if (teeth.lastBrush) {
+        const hrs = (Date.now() - teeth.lastBrush) / 3600000;
+        if (hrs > 20)      clk.classList.add('danger');
+        else if (hrs > 12) clk.classList.add('warning');
+      }
+    }
+
+    renderBrushBtn(document.getElementById('btnMorning'), 'morning', teeth);
+    renderBrushBtn(document.getElementById('btnEvening'), 'evening', teeth);
+    renderBrushBtn(document.getElementById('btnExtra'),   'extra',   teeth);
+
+    const hist = document.getElementById('toothHistory');
+    if (hist) {
+      hist.innerHTML = '';
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const k = d.toISOString().slice(0,10);
+        const s = teeth.sessions[k] || {};
+        const isToday = k === today;
+        const pair = document.createElement('div');
+        pair.className = 'tooth-day-pair';
+        ['morning','extra','evening'].forEach(slot => {
+          const dot = document.createElement('div');
+          if (slot === 'extra') {
+            dot.className = 'tooth-dot ' + (s[slot] ? 'extra-done' : 'extra-empty');
+          } else {
+            dot.className = 'tooth-dot ' + (s[slot] ? 'done' : isToday ? 'today' : 'empty');
+          }
+          pair.appendChild(dot);
+        });
+        hist.appendChild(pair);
+      }
+    }
+
+    const gradeEl = document.getElementById('weeklyGrade');
+    if (gradeEl) {
+      const g = weeklyGrade(teeth.sessions);
+      gradeEl.innerHTML = `
+        <div class="grade-circle ${g.cls}">${g.g}</div>
+        <div>
+          <div class="grade-title">تقرير الأسبوع</div>
+          <div class="grade-sub">${g.s}</div>
+        </div>`;
+    }
+
+    const section   = document.getElementById('teethSection');
+    const cardsList = document.getElementById('cardsList');
+    if (section && cardsList) {
+      if (health < 30) {
+        if (cardsList.previousElementSibling !== section)
+          cardsList.parentNode.insertBefore(section, cardsList);
+      } else {
+        if (cardsList.nextElementSibling !== section)
+          cardsList.insertAdjacentElement('afterend', section);
+      }
+    }
+
+    const card = document.getElementById('toothCard');
+    if (card) card.classList.toggle('critical', health < 30);
+  }
+
+  let _teethTimer;
+  function startTeethClock() {
+    clearInterval(_teethTimer);
+    _teethTimer = setInterval(renderTeeth, 60000);
+  }
+
+  /* ── teeth time windows ── */
+  function formatMins(m) {
+    const hh = Math.floor((m % 1440) / 60), mm = m % 60;
+    return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0');
+  }
+
+  function getTimeWindows(teeth) {
+    const parse = t => { const [h,m] = (t||'00:00').split(':').map(Number); return h*60+m; };
+    const mt = parse(teeth.morningTime || '07:30');
+    const et = parse(teeth.extraTime   || '13:00');
+    const vt = parse(teeth.eveningTime || '22:00');
+    return {
+      morning: { start: mt, end: et - 1  },
+      extra:   { start: et, end: vt - 1  },
+      evening: { start: vt, end: 1439    },
+    };
+  }
+
+  function getSlotStatus(slot, teeth) {
+    const nowM = new Date().getHours()*60 + new Date().getMinutes();
+    const win  = getTimeWindows(teeth)[slot];
+    const sess = (teeth.sessions[todayKey()])||{};
+    if (sess[slot])       return 'done';
+    if (nowM < win.start) return 'future';
+    if (nowM > win.end)   return 'past';
+    return 'open';
+  }
+
+  function renderBrushBtn(el, slot, teeth) {
+    if (!el) return;
+    const status = getSlotStatus(slot, teeth);
+    const w    = getTimeWindows(teeth);
+    const icon = slot === 'morning' ? '🌅' : slot === 'evening' ? '🌙' : '⭐';
+    const lbl  = slot === 'morning' ? 'صباحي' : slot === 'evening' ? 'مسائي' : 'تنظيف إضافي';
+    el.classList.remove('done','disabled');
+    el.disabled = false;
+    if      (status === 'done')   { el.classList.add('done');     el.disabled = true; el.textContent = icon + ' تم ✓'; }
+    else if (status === 'future') { el.classList.add('disabled'); el.disabled = true; el.textContent = icon + ' ' + lbl + ' · ' + formatMins(w[slot].start); }
+    else if (status === 'past')   { el.classList.add('disabled'); el.disabled = true; el.textContent = icon + ' فات الوقت'; }
+    else                          { el.textContent = icon + ' ' + lbl; }
+  }
+
+  function saveTeethSettings() {
+    const teeth = loadTeeth();
+    const mi = document.getElementById('morningTimeInput');
+    const ei = document.getElementById('extraTimeInput');
+    const vi = document.getElementById('eveningTimeInput');
+    if (mi && mi.value) teeth.morningTime = mi.value;
+    if (ei && ei.value) teeth.extraTime   = ei.value;
+    if (vi && vi.value) teeth.eveningTime = vi.value;
+    saveTeeth(teeth);
+    renderTeeth();
+    if (localStorage.getItem(TNOTIF_KEY) === 'on') scheduleTeethNotifs();
+    toast('تم الحفظ ✓');
+  }
+
+  /* ── teeth notifications ── */
+  const TNOTIF_KEY = 'dawai_teeth_notif';
+  let _teethNotifTimers = [];
+
+  function clearTeethNotifTimers() { _teethNotifTimers.forEach(t => clearTimeout(t)); _teethNotifTimers = []; }
+
+  function initTeethNotifs() {
+    if (localStorage.getItem(TNOTIF_KEY) === 'on') scheduleTeethNotifs();
+  }
+
+  function scheduleTeethNotifs() {
+    clearTeethNotifTimers();
+    if (Notification.permission !== 'granted') return;
+    const teeth = loadTeeth();
+    const slots = [
+      { slot:'morning', time: teeth.morningTime||'07:30' },
+      { slot:'extra',   time: teeth.extraTime  ||'13:00' },
+      { slot:'evening', time: teeth.eveningTime||'22:00' },
+    ];
+    const jobs = slots.map(({ slot, time }) => {
+      const [hh,mm] = time.split(':').map(Number);
+      const fire = new Date(); fire.setHours(hh,mm,0,0);
+      if (fire <= new Date()) fire.setDate(fire.getDate()+1);
+      const body = slot==='morning' ? 'حان وقت تنظيف أسنانك الصباحي 🌅'
+                 : slot==='extra'   ? 'وقت التنظيف الإضافي لنقاط مضاعفة ⭐'
+                 : 'لا تنسَ تنظيف أسنانك قبل النوم 🌙';
+      return { at: fire.getTime(), title:'دوائي 🦷', body, tag:'teeth-'+slot };
+    });
+    // SW handles delivery even when tab is closed
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then(reg => { if (reg.active) reg.active.postMessage({ type:'SCHEDULE', jobs }); })
+        .catch(()=>{});
+    }
+    // Main-thread fallback (works when tab is open)
+    slots.forEach(({ slot, time }) => _scheduleOneTeethNotif(time, slot));
+  }
+
+  function _scheduleOneTeethNotif(timeStr, slot) {
+    const [hh,mm] = timeStr.split(':').map(Number);
+    const now  = new Date();
+    const fire = new Date(); fire.setHours(hh, mm, 0, 0);
+    if (fire <= now) fire.setDate(fire.getDate() + 1);
+    const body = slot === 'morning' ? 'حان وقت تنظيف أسنانك الصباحي 🌅'
+               : slot === 'extra'   ? 'وقت التنظيف الإضافي لنقاط مضاعفة ⭐'
+               : 'لا تنسَ تنظيف أسنانك قبل النوم 🌙';
+    const t = setTimeout(() => {
+      const td = loadTeeth();
+      if (!(td.sessions[todayKey()]||{})[slot])
+        new Notification('دوائي 🦷', { body });
+      _scheduleOneTeethNotif(timeStr, slot);
+    }, fire - now);
+    _teethNotifTimers.push(t);
+  }
+
+  function updateTeethNotifSub() {
+    const el = document.getElementById('teethNotifSub'); if (!el) return;
+    if (Notification.permission === 'denied') {
+      el.textContent = '🔒 محجوبة — اضغط أيقونة القفل في شريط العنوان ثم اختر إشعارات > السماح';
+      el.style.color = 'var(--accent2)';
+    } else if (localStorage.getItem(TNOTIF_KEY) === 'on') {
+      el.textContent = 'فعّال — تذكير عند كل وقت تنظيف';
+      el.style.color = '';
+    } else {
+      el.textContent = 'إشعار عند الاستيقاظ وقبل النوم';
+      el.style.color = '';
+    }
+  }
+
+  function toggleTeethNotif() {
+    const toggle = document.getElementById('teethNotifToggle');
+    const isOn   = toggle.classList.contains('on');
+    if (!isOn) {
+      if (!('Notification' in window)) { toast('المتصفح لا يدعم الإشعارات'); return; }
+      if (Notification.permission === 'denied') {
+        updateTeethNotifSub();
+        toast('الإشعارات محجوبة — انظر التعليمات أدناه');
+        return;
+      }
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') {
+          toggle.classList.add('on');
+          localStorage.setItem(TNOTIF_KEY, 'on');
+          scheduleTeethNotifs();
+          updateTeethNotifSub();
+          toast('تم تفعيل تذكير الأسنان ✓');
+        } else {
+          updateTeethNotifSub();
+          toast('لم يُسمح بالإشعارات');
+        }
+      });
+    } else {
+      toggle.classList.remove('on');
+      localStorage.setItem(TNOTIF_KEY, 'off');
+      clearTeethNotifTimers();
+      updateTeethNotifSub();
+      toast('تم إيقاف تذكير الأسنان');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

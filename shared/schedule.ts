@@ -1,0 +1,143 @@
+// Pure scheduling logic shared by the web app and the reminder cron. No dependencies.
+
+export interface SchedMed {
+  id: string;
+  active: boolean;
+  times: string[];
+  days_of_week: number[] | null; // 0 = Sunday … 6 = Saturday
+  start_date: string; // YYYY-MM-DD
+  end_date: string | null;
+}
+
+export interface SchedLog {
+  medication_id: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  status: 'taken' | 'skipped';
+}
+
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Local date/time parts for a timezone, e.g. Asia/Riyadh. */
+export function localParts(tz: string, at: Date = new Date()) {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short',
+    }).formatToParts(at);
+  } catch {
+    return localParts('Asia/Riyadh', at);
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    time: `${get('hour')}:${get('minute')}`,
+    dow: wd < 0 ? 0 : wd,
+  };
+}
+
+/** Day of week (0=Sun) for a YYYY-MM-DD date string, timezone-independent. */
+export function dowOf(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+
+export function isMedOnDate(med: SchedMed, date: string): boolean {
+  if (!med.active) return false;
+  if (date < med.start_date) return false;
+  if (med.end_date && date > med.end_date) return false;
+  if (med.days_of_week && med.days_of_week.length && !med.days_of_week.includes(dowOf(date))) return false;
+  return true;
+}
+
+export function dosesForDate<M extends SchedMed>(meds: M[], date: string) {
+  const out: { med: M; time: string }[] = [];
+  for (const med of meds) {
+    if (!isMedOnDate(med, date)) continue;
+    for (const time of [...new Set(med.times)].filter((t) => TIME_RE.test(t))) out.push({ med, time });
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+export function logKey(medId: string, date: string, time: string) {
+  return `${medId}|${date}|${time}`;
+}
+
+export function indexLogs<L extends SchedLog>(logs: L[]) {
+  const map = new Map<string, L>();
+  for (const l of logs) map.set(logKey(l.medication_id, l.scheduled_date, l.scheduled_time), l);
+  return map;
+}
+
+/** Minutes between two HH:MM strings (b - a). */
+export function minutesBetween(a: string, b: string) {
+  const [ah, am] = a.split(':').map(Number);
+  const [bh, bm] = b.split(':').map(Number);
+  return bh * 60 + bm - (ah * 60 + am);
+}
+
+export interface Adherence {
+  expected: number;
+  taken: number;
+  skipped: number;
+  missed: number;
+  pct: number; // 0-100, or -1 when nothing was expected
+}
+
+/**
+ * Adherence across [fromDate, toDate] inclusive. Doses later than `now` on the last day are not counted.
+ */
+export function adherence(meds: SchedMed[], logs: SchedLog[], fromDate: string, toDate: string, nowTime: string): Adherence {
+  const idx = indexLogs(logs);
+  let expected = 0, taken = 0, skipped = 0;
+  for (let d = fromDate; d <= toDate; d = addDays(d, 1)) {
+    for (const { med, time } of dosesForDate(meds, d)) {
+      if (d === toDate && time > nowTime) continue;
+      expected++;
+      const l = idx.get(logKey(med.id, d, time));
+      if (l?.status === 'taken') taken++;
+      else if (l?.status === 'skipped') skipped++;
+    }
+  }
+  const missed = expected - taken - skipped;
+  return { expected, taken, skipped, missed, pct: expected ? Math.round((taken / expected) * 100) : -1 };
+}
+
+/** Consecutive days (ending today or yesterday) where every expected dose was taken. */
+export function streak(meds: SchedMed[], logs: SchedLog[], today: string, nowTime: string): number {
+  const idx = indexLogs(logs);
+  let s = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = addDays(today, -i);
+    const doses = dosesForDate(meds, d).filter((x) => !(d === today && x.time > nowTime));
+    if (!doses.length) {
+      if (i === 0) continue;
+      // a day with no scheduled doses neither breaks nor extends the streak
+      if (meds.every((m) => d < m.start_date)) break;
+      continue;
+    }
+    const allTaken = doses.every((x) => idx.get(logKey(x.med.id, d, x.time))?.status === 'taken');
+    if (allTaken) s++;
+    else if (i === 0) continue; // today still in progress
+    else break;
+  }
+  return s;
+}
+
+/** Time-of-day bucket in Arabic, used for grouping. */
+export function periodOf(time: string): 'morning' | 'noon' | 'evening' | 'night' {
+  const h = Number(time.slice(0, 2));
+  if (h < 5) return 'night';
+  if (h < 11) return 'morning';
+  if (h < 16) return 'noon';
+  if (h < 20) return 'evening';
+  return 'night';
+}

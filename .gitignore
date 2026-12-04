@@ -1,0 +1,9 @@
+.vercel
+.env*
+node_modules
+dist
+dev-dist
+supabase/.temp
+supabase/.branches
+.DS_Store
+.claude/settings.local.json

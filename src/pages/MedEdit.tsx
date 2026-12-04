@@ -1,0 +1,250 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Camera, ImagePlus, Keyboard, RefreshCw, Sparkles, CircleAlert, Check } from 'lucide-react';
+import { useData } from '../state/data';
+import { useAuth } from '../state/auth';
+import { MedFormFields, type FormState } from '../components/MedFormFields';
+import { Spinner, useToast } from '../components/ui';
+import { AiConsent } from '../components/AiConsent';
+import { api, ApiError } from '../lib/api';
+import { blobToBase64, compressImage } from '../lib/image';
+import { errorText, FORM_LABEL, presetTimes, timesSummary } from '../lib/labels';
+import type { MedDraft, MedInput } from '../lib/types';
+import { addDays, TIME_RE } from '../../shared/schedule';
+import { supabase, PHOTO_BUCKET } from '../lib/supabase';
+
+const toLatinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+interface ExtractResult { is_medication: boolean; image_quality: string; meds: MedDraft[]; note_ar: string }
+
+export function MedEdit() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { profile } = useAuth();
+  const { meds, saveMed, uploadPhoto, now } = useData();
+  const existing = useMemo(() => meds.find((m) => m.id === id), [meds, id]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const blank: FormState = {
+    name: '', generic_name: '', strength: '', form: 'tablet', dose_amount: '', times: ['09:00'],
+    everyDay: true, days: [], ongoing: true, duration: '', start_date: now.date, with_food: 'any', color: 'green', notes: '',
+  };
+  const [f, setF] = useState<FormState>(blank);
+  const [mode, setMode] = useState<'choose' | 'scanning' | 'pick' | 'form'>(id ? 'form' : params.get('scan') ? 'choose' : 'choose');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [keepPhoto, setKeepPhoto] = useState(true);
+  const [scan, setScan] = useState<ExtractResult | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [scanErr, setScanErr] = useState('');
+
+  useEffect(() => {
+    if (!existing) return;
+    const days = existing.end_date ? Math.round((Date.parse(existing.end_date) - Date.parse(existing.start_date)) / 86400000) + 1 : 0;
+    setF({
+      name: existing.name, generic_name: existing.generic_name || '', strength: existing.strength || '', form: existing.form,
+      dose_amount: existing.dose_amount || '', times: existing.times.length ? existing.times : ['09:00'],
+      everyDay: !existing.days_of_week?.length || existing.days_of_week.length === 7, days: existing.days_of_week || [],
+      ongoing: !existing.end_date, duration: days ? String(days) : '', start_date: existing.start_date,
+      with_food: existing.with_food, color: existing.color, notes: existing.notes || '',
+    });
+  }, [existing]);
+
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  const set = (p: Partial<FormState>) => setF((s) => ({ ...s, ...p }));
+
+  const fromDraft = (d: MedDraft): FormState => ({
+    ...blank,
+    name: d.name || '', generic_name: d.generic_name || '', strength: d.strength || '', form: d.form || 'tablet',
+    dose_amount: d.dose_amount || '', times: d.times?.length ? d.times : presetTimes(1),
+    ongoing: !d.duration_days, duration: d.duration_days ? String(d.duration_days) : '',
+    with_food: d.with_food || 'any', notes: d.notes || '',
+  });
+
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    setScanErr('');
+    if (existing || mode === 'form') {
+      // editing: just attach/replace the photo, never overwrite what the user typed
+      try {
+        const blob = await compressImage(file);
+        if (photo) URL.revokeObjectURL(photo.url);
+        setPhoto({ blob, url: URL.createObjectURL(blob) });
+        setKeepPhoto(true);
+      } catch { toast('تعذر فتح الصورة. جرّب صورة أخرى.'); }
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    setMode('scanning');
+    try {
+      const blob = await compressImage(file);
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+      const res = await api<ExtractResult>('ai/extract', { image: await blobToBase64(blob), mime: 'image/jpeg' });
+      setScan(res);
+      if (!res.is_medication || !res.meds.length) {
+        setScanErr(res.note_ar || 'لم نتعرف على دواء في الصورة. جرّب صورة أوضح للعلبة من الأمام.');
+        setMode('choose');
+      } else if (res.meds.length === 1) {
+        setF(fromDraft(res.meds[0]));
+        setMode('form');
+      } else {
+        setPicked(res.meds.map((_, i) => i));
+        setMode('pick');
+      }
+    } catch (e) {
+      setScanErr(e instanceof ApiError ? errorText(e.code) : 'تعذر قراءة الصورة. جرّب صورة أخرى.');
+      setMode('choose');
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const validate = (s: FormState) => {
+    const e: Record<string, string> = {};
+    if (!s.name.trim()) e.name = 'اكتب اسم الدواء';
+    const times = [...new Set(s.times)];
+    if (!times.length || times.some((t) => !TIME_RE.test(t))) e.times = 'تأكد من أوقات التذكير';
+    if (!s.everyDay && !s.days.length) e.days = 'اختر يومًا واحدًا على الأقل';
+    const dur = Number(toLatinDigits(s.duration));
+    if (!s.ongoing && (!dur || dur < 1 || dur > 365)) e.duration = 'اكتب عدد أيام بين 1 و365';
+    return e;
+  };
+
+  const toInput = (s: FormState, photo_path: string | null | undefined): Partial<MedInput> => {
+    const dur = Number(toLatinDigits(s.duration));
+    return {
+      name: s.name.trim(), generic_name: s.generic_name.trim() || null, strength: s.strength.trim() || null, form: s.form,
+      dose_amount: s.dose_amount.trim() || null, with_food: s.with_food, color: s.color, notes: s.notes.trim() || null,
+      times: [...new Set(s.times)].sort(),
+      days_of_week: s.everyDay || s.days.length === 7 ? null : [...s.days].sort(),
+      start_date: s.start_date || now.date,
+      end_date: s.ongoing ? null : addDays(s.start_date || now.date, dur - 1),
+      ...(photo_path !== undefined ? { photo_path } : {}),
+    };
+  };
+
+  const save = async () => {
+    const e = validate(f);
+    setErrors(e);
+    if (Object.keys(e).length) { toast('راجع الحقول المظللة'); return; }
+    setBusy(true);
+    try {
+      const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : undefined;
+      const med = await saveMed(toInput(f, path), existing?.id);
+      if (path && existing?.photo_path) await supabase.storage.from(PHOTO_BUCKET).remove([existing.photo_path]);
+      toast(existing ? 'حفظنا التعديلات ✓' : `أضفنا ${med.name} ✓`);
+      nav(existing ? `/meds/${med.id}` : '/today', { replace: true });
+    } catch {
+      toast('تعذر الحفظ. تأكد من الاتصال وحاول مرة أخرى.');
+      setBusy(false);
+    }
+  };
+
+  const saveMany = async () => {
+    if (!scan) return;
+    setBusy(true);
+    try {
+      const path = photo && keepPhoto ? await uploadPhoto(photo.blob) : null;
+      for (const i of picked) await saveMed(toInput(fromDraft(scan.meds[i]), path));
+      toast(`أضفنا ${picked.length} أدوية ✓ راجع أوقاتها من «أدويتي»`);
+      nav('/meds', { replace: true });
+    } catch {
+      toast('تعذر حفظ بعض الأدوية. حاول مرة أخرى.');
+      setBusy(false);
+    }
+  };
+
+  const aiOk = !!profile?.ai_consent_at;
+
+  return (
+    <main className="page no-nav">
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => (mode === 'form' && !existing && scan ? setMode('choose') : nav(-1))} aria-label="رجوع"><ArrowRight /></button>
+        <h1 style={{ fontSize: '1.3rem' }}>{existing ? 'تعديل الدواء' : 'إضافة دواء'}</h1>
+        <span style={{ width: 48 }} />
+      </header>
+
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+
+      {mode === 'choose' && !existing && (
+        <div className="stack-lg">
+          {scanErr && <div className="notice warn" role="alert"><CircleAlert aria-hidden /><p>{scanErr}</p></div>}
+          {aiOk ? (
+            <button className="card card-link stack center" onClick={() => fileRef.current?.click()} style={{ cursor: 'pointer', padding: 28, border: '2px dashed var(--primary)', background: 'var(--primary-soft)' }}>
+              <span className="empty" style={{ padding: 0 }}><span className="ic" style={{ background: 'var(--primary)', color: 'var(--primary-ink)' }}><Camera /></span></span>
+              <h2>صوّر علبة الدواء أو الوصفة</h2>
+              <p className="muted small">نقرأ الاسم والجرعة والأوقات من الصورة، وأنت تراجعها قبل الحفظ.</p>
+            </button>
+          ) : <AiConsent />}
+          {aiOk && (
+            <button className="btn btn-secondary btn-block" onClick={() => { if (fileRef.current) { fileRef.current.removeAttribute('capture'); fileRef.current.click(); fileRef.current.setAttribute('capture', 'environment'); } }}>
+              <ImagePlus />اختر صورة من المعرض
+            </button>
+          )}
+          <div className="row" style={{ gap: 12 }}><hr className="sep grow" /><span className="muted small">أو</span><hr className="sep grow" /></div>
+          <button className="btn btn-secondary btn-block" onClick={() => { setF(blank); setMode('form'); }}><Keyboard />أدخل البيانات يدويًا</button>
+          <div className="notice"><Sparkles aria-hidden /><p>نصيحة: صوّر الوجه الأمامي للعلبة في مكان مضيء، وخل الاسم والتركيز واضحين.</p></div>
+        </div>
+      )}
+
+      {mode === 'scanning' && (
+        <div className="stack-lg center" aria-live="polite">
+          {photo && <div className="scan-preview"><img src={photo.url} alt="الصورة المرسلة" /><div className="scanning" /></div>}
+          <div className="row" style={{ justifyContent: 'center' }}><Spinner /><h2>نقرأ الصورة…</h2></div>
+          <p className="muted small">عادةً يستغرق ذلك بضع ثوانٍ.</p>
+        </div>
+      )}
+
+      {mode === 'pick' && scan && (
+        <div className="stack-lg">
+          <div className="notice ok"><Check aria-hidden /><p>وجدنا {scan.meds.length} أدوية في الصورة. اختر ما تريد إضافته:</p></div>
+          <div className="list">
+            {scan.meds.map((m, i) => (
+              <label key={i} className="list-item">
+                <input type="checkbox" checked={picked.includes(i)} onChange={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} style={{ width: 26, height: 26, accentColor: 'var(--primary)' }} />
+                <div className="grow">
+                  <b>{m.name} {m.strength}</b>
+                  <div className="muted small">{[m.form ? FORM_LABEL[m.form] : '', m.dose_amount, m.times?.length ? timesSummary(m.times) : 'الأوقات غير مكتوبة: سنضبطها 9 صباحًا'].filter(Boolean).join(' · ')}</div>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={(e) => { e.preventDefault(); setF(fromDraft(m)); setMode('form'); }}>عدّل</button>
+              </label>
+            ))}
+          </div>
+          {scan.note_ar && <p className="muted small">{scan.note_ar}</p>}
+          <label className="row"><input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} style={{ width: 24, height: 24, accentColor: 'var(--primary)' }} />احفظ الصورة مع الأدوية</label>
+          <button className="btn btn-primary btn-block" disabled={!picked.length || busy} onClick={saveMany}>{busy ? <Spinner small /> : `أضف ${picked.length} أدوية`}</button>
+        </div>
+      )}
+
+      {mode === 'form' && (
+        <div className="stack-lg">
+          {scan && !existing && (
+            <div className="notice"><Sparkles aria-hidden />
+              <div className="grow">
+                <p>عبّأنا البيانات من الصورة. <b>راجعها جيدًا</b> وصحّح أي خطأ قبل الحفظ.</p>
+                {scan.meds[0]?.confidence === 'low' && <p className="mt"><b>الثقة منخفضة:</b> الصورة غير واضحة تمامًا.</p>}
+              </div>
+            </div>
+          )}
+          {photo && (
+            <div className="row card flat">
+              <img src={photo.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 14 }} />
+              <label className="row grow" style={{ cursor: 'pointer' }}><input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} style={{ width: 24, height: 24, accentColor: 'var(--primary)' }} />احفظ الصورة مع الدواء</label>
+              <button className="icon-btn plain" aria-label="صورة أخرى" onClick={() => fileRef.current?.click()}><RefreshCw /></button>
+            </div>
+          )}
+          {existing && !photo && aiOk && (
+            <button className="btn btn-soft btn-block" onClick={() => fileRef.current?.click()}><Camera />{existing.photo_path ? 'تغيير صورة العلبة' : 'أضف صورة العلبة'}</button>
+          )}
+          <MedFormFields f={f} set={set} errors={errors} />
+          <button className="btn btn-primary btn-block" onClick={save} disabled={busy}>{busy ? <Spinner small /> : existing ? 'حفظ التعديلات' : 'حفظ الدواء'}</button>
+        </div>
+      )}
+    </main>
+  );
+}
